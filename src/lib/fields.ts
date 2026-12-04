@@ -10,6 +10,13 @@ export type FieldDef = {
   // label, so CSV import/export and the database stay human-readable
   // without a separate value/label lookup.
   options?: string[];
+  // Only meaningful when type is "select". The Add/Edit dialogs always use
+  // a <select> (so casing is never ambiguous there), but a CSV import cell
+  // is free text — this lets a value like "modern" or "MODERN" still match
+  // the "Modern" option instead of being rejected. Matching is
+  // case-insensitive; the canonical option casing is still what's stored
+  // (see normalizeFieldsForStorage in samples-store.ts).
+  caseInsensitive?: boolean;
 };
 
 // Always required, always shown, never toggleable.
@@ -63,6 +70,7 @@ export const OPTIONAL_FIELDS: FieldDef[] = [
     label: "Modern/Historical",
     type: "select",
     options: ["Modern", "Historical"],
+    caseInsensitive: true,
     description: "Whether this is a fresh field-collected specimen or a historical/museum one",
   },
   { key: "sex", label: "Sex", type: "select", options: ["Male", "Female", "Unknown"] },

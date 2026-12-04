@@ -23,11 +23,14 @@ const SAMPLE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 // letters, digits, and all the punctuation/symbol keys, backslash
 // included) plus Latin-1 Supplement letters, which covers accented vowels
 // and consonants used across Western/Central European place names (é, ü,
-// ñ, ç, å, ø, æ, œ...) and the German eszett (ß). Other scripts (Cyrillic,
-// Greek, CJK, etc.) aren't supported yet. The ×/÷ gaps exclude the
-// multiplication/division signs that sit inside that Unicode block but
-// aren't letters.
-const LOCALITY_CHAR_PATTERN = /[\x20-\x7EÀ-ÖØ-öø-ÿ]/;
+// ñ, ç, å, ø, æ, œ...) and the German eszett (ß), plus Latin Extended-A
+// (U+0100-017F), which covers the extra Latin letters Polish and other
+// Latin-script Slavic languages add on top of those (Polish ą, ć, ę, ł,
+// ń, ś, ź, ż; Czech/Slovak č, ď, ě, ľ, ň, ř, š, ť, ů, ž; Croatian/
+// Slovenian č, đ, š, ž...). Other scripts (Cyrillic, Greek, CJK, etc.)
+// aren't supported yet. The ×/÷ gaps exclude the multiplication/division
+// signs that sit inside the Latin-1 block but aren't letters.
+const LOCALITY_CHAR_PATTERN = /[\x20-\x7EÀ-ÖØ-öø-ÿĀ-ſ]/;
 
 function findUnsupportedLocalityChars(value: string): string[] {
   const found = new Set<string>();
@@ -74,7 +77,7 @@ export function validateRow(
     if (badChars.length > 0) {
       const list = badChars.map((c) => `"${c}"`).join(", ");
       errors.push(
-        `Locality contains unsupported character(s): ${list}. Accented Latin letters (é, ü, ñ, etc.) and ß are supported; other alphabets aren't yet.`
+        `Locality contains unsupported character(s): ${list}. Accented Latin letters (é, ü, ñ, ą, č, ż, etc.) and ß are supported; other alphabets aren't yet.`
       );
     }
   }
@@ -99,8 +102,13 @@ export function validateRow(
       if (parseDDMMYYYY(raw) === null) {
         errors.push(`${field.label} must be a valid date in ${DATE_FORMAT_HELP} format`);
       }
-    } else if (field.type === "select" && field.options && !field.options.includes(raw)) {
-      errors.push(`${field.label} must be one of: ${field.options.join(", ")}`);
+    } else if (field.type === "select" && field.options) {
+      const matches = field.caseInsensitive
+        ? field.options.some((option) => option.toLowerCase() === raw.toLowerCase())
+        : field.options.includes(raw);
+      if (!matches) {
+        errors.push(`${field.label} must be one of: ${field.options.join(", ")}`);
+      }
     }
   }
 

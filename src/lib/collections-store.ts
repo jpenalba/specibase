@@ -1,6 +1,6 @@
 import { getSupabase } from "./supabase";
 import { RawRow, validateRow } from "./validation";
-import { normalizeDatesForStorage } from "./samples-store";
+import { normalizeFieldsForStorage } from "./samples-store";
 import { CollectionType } from "./collection-types";
 import { matchGbifSpeciesBatch, applyGbifClassificationToRow } from "./gbif";
 import { addMember } from "./collection-members-store";
@@ -276,7 +276,7 @@ export async function insertCollectionSample(
     collection_id: collectionId,
     primary_identifier: primary_identifier.trim(),
     species: species.trim(),
-    ...normalizeDatesForStorage(rest),
+    ...normalizeFieldsForStorage(rest),
   };
   if (latitude?.trim()) insertValues.latitude = Number(latitude);
   if (longitude?.trim()) insertValues.longitude = Number(longitude);

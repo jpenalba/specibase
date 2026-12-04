@@ -126,18 +126,26 @@ export async function existingIdentifiers(ownerId: string): Promise<Set<string>>
   return new Set((data ?? []).map((row) => row.primary_identifier as string));
 }
 
-// Dates are entered/validated as DD-MM-YYYY but stored as ISO, since a
-// Postgres `date` column parses dash-separated strings ambiguously.
-// Exported for collections-store.ts's own samples table, which needs the
-// same conversion.
-export function normalizeDatesForStorage(fields: RawRow): RawRow {
+// Two kinds of cleanup needed before a validated row is actually written:
+// dates are entered/validated as DD-MM-YYYY but stored as ISO (a Postgres
+// `date` column parses dash-separated strings ambiguously), and a
+// case-insensitive select field (see FieldDef.caseInsensitive in
+// fields.ts) needs whatever casing the CSV used mapped back to the
+// option's canonical casing, since that's what the database's own check
+// constraint requires. Exported for collections-store.ts's own samples
+// table, which needs the same conversions.
+export function normalizeFieldsForStorage(fields: RawRow): RawRow {
   const normalized: RawRow = { ...fields };
   for (const field of OPTIONAL_FIELDS) {
-    if (field.type !== "date") continue;
     const raw = normalized[field.key];
     if (!raw) continue;
-    const iso = parseDDMMYYYY(raw);
-    if (iso) normalized[field.key] = iso;
+    if (field.type === "date") {
+      const iso = parseDDMMYYYY(raw);
+      if (iso) normalized[field.key] = iso;
+    } else if (field.type === "select" && field.caseInsensitive && field.options) {
+      const canonical = field.options.find((option) => option.toLowerCase() === raw.toLowerCase());
+      if (canonical) normalized[field.key] = canonical;
+    }
   }
   return normalized;
 }
@@ -164,7 +172,7 @@ export async function insertSample(row: RawRow, ownerId: string): Promise<Insert
     owner_id: ownerId,
     primary_identifier: primary_identifier.trim(),
     species: species.trim(),
-    ...normalizeDatesForStorage(rest),
+    ...normalizeFieldsForStorage(rest),
   };
   // Coordinates are optional (see validateRow) — omit them rather than
   // storing Number("") as 0, which would be a real, wrong latitude.
@@ -238,7 +246,7 @@ export async function updateSample(
     return { ok: false, errors };
   }
 
-  const normalized = normalizeDatesForStorage(row);
+  const normalized = normalizeFieldsForStorage(row);
   const patch: Record<string, string | number | null> = {};
   // "custom:<column id>" keys aren't real columns on `samples` — collected
   // here and written to sample_custom_values separately below, instead of
