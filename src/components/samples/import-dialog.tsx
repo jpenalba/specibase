@@ -40,6 +40,26 @@ type PreviewRow = {
 
 const KNOWN_KEYS = new Set(ALL_FIELDS.map((f) => f.key));
 
+// Papa.parse(file, ...) hands the File straight to FileReader, which
+// defaults to decoding it as UTF-8 — fine for a file that actually is
+// UTF-8, but a CSV saved by Excel's plain "CSV" export on Windows (very
+// common outside the US, and exactly how a sheet with accented place
+// names like "Pfefferhöhe" or "Prévènquire" tends to get produced) is
+// Windows-1252, not UTF-8. Decoding those bytes as UTF-8 doesn't error;
+// it silently turns every accented byte into the U+FFFD replacement
+// character, which then fails Locality's character check — looking
+// exactly like an unsupported-alphabet problem when the real cause is
+// the file's own encoding. Reading the bytes ourselves and falling back
+// to Windows-1252 only when they aren't valid UTF-8 avoids that.
+async function readCsvText(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder("windows-1252").decode(buffer);
+  }
+}
+
 // Renames every key in `row` that's a header mapped to a custom column
 // (i.e. wasn't a recognized field key) to "custom:<column id>" — the same
 // shape insertSample/updateSample expect — leaving every recognized key
@@ -98,23 +118,25 @@ export function ImportDialog<Column extends MinimalCustomColumn = SampleCustomCo
   function handleFile(file: File) {
     setFileName(file.name);
     setStageError(null);
-    Papa.parse<RawRow>(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        const seen = new Set(takenIdentifiers);
-        const rows: PreviewRow[] = results.data.map((row) => {
-          const { errors, duplicateId } = validateRow(row, seen);
-          const id = row.primary_identifier?.trim();
-          if (id && errors.length === 0) seen.add(id);
-          return { row, errors, duplicateId };
-        });
-        setPreview(rows);
-        const headers = results.meta.fields ?? [];
-        setUnmatchedHeaders(
-          onCustomColumnAdded ? headers.filter((h) => h && !KNOWN_KEYS.has(h)) : []
-        );
-      },
+    readCsvText(file).then((text) => {
+      Papa.parse<RawRow>(text, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+          const seen = new Set(takenIdentifiers);
+          const rows: PreviewRow[] = results.data.map((row) => {
+            const { errors, duplicateId } = validateRow(row, seen);
+            const id = row.primary_identifier?.trim();
+            if (id && errors.length === 0) seen.add(id);
+            return { row, errors, duplicateId };
+          });
+          setPreview(rows);
+          const headers = results.meta.fields ?? [];
+          setUnmatchedHeaders(
+            onCustomColumnAdded ? headers.filter((h) => h && !KNOWN_KEYS.has(h)) : []
+          );
+        },
+      });
     });
   }
 

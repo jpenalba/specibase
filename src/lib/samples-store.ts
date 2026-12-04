@@ -1,6 +1,6 @@
 import { getSupabase } from "./supabase";
 import { OPTIONAL_FIELDS, FieldDef } from "./fields";
-import { RawRow, validateRow } from "./validation";
+import { RawRow, validateRow, isMissingDataValue } from "./validation";
 import { parseDDMMYYYY, formatToDDMMYYYY } from "./dates";
 import { matchGbifSpeciesBatch, applyGbifClassificationToRow } from "./gbif";
 import { customColumnIdFromKey, customColumnKey, listAllCustomValues, upsertCustomValues } from "./sample-custom-columns-store";
@@ -126,13 +126,16 @@ export async function existingIdentifiers(ownerId: string): Promise<Set<string>>
   return new Set((data ?? []).map((row) => row.primary_identifier as string));
 }
 
-// Two kinds of cleanup needed before a validated row is actually written:
-// dates are entered/validated as DD-MM-YYYY but stored as ISO (a Postgres
-// `date` column parses dash-separated strings ambiguously), and a
-// case-insensitive select field (see FieldDef.caseInsensitive in
-// fields.ts) needs whatever casing the CSV used mapped back to the
-// option's canonical casing, since that's what the database's own check
-// constraint requires. Exported for collections-store.ts's own samples
+// Cleanup needed before a validated row is actually written: dates are
+// entered/validated as DD-MM-YYYY but stored as ISO (a Postgres `date`
+// column parses dash-separated strings ambiguously), a case-insensitive
+// select field (see FieldDef.caseInsensitive in fields.ts) needs whatever
+// casing the CSV used mapped back to the option's canonical casing, since
+// that's what the database's own check constraint requires, and a
+// "na"/"n/a"/"not applicable"/"-" Locality (see isMissingDataValue in
+// validation.ts, which already lets these pass validateRow as if the
+// cell were blank) is stored as an actually-blank cell rather than that
+// placeholder text. Exported for collections-store.ts's own samples
 // table, which needs the same conversions.
 export function normalizeFieldsForStorage(fields: RawRow): RawRow {
   const normalized: RawRow = { ...fields };
@@ -146,6 +149,9 @@ export function normalizeFieldsForStorage(fields: RawRow): RawRow {
       const canonical = field.options.find((option) => option.toLowerCase() === raw.toLowerCase());
       if (canonical) normalized[field.key] = canonical;
     }
+  }
+  if (isMissingDataValue(normalized.locality)) {
+    normalized.locality = "";
   }
   return normalized;
 }
