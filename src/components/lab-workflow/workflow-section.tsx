@@ -257,9 +257,12 @@ export function WorkflowSection({
     });
   }
 
-  // Duplicating or removing a row is structural (like Manage samples/steps/
-  // columns), not a value edit, so it takes effect immediately rather than
-  // waiting for Save.
+  // Duplicating a row is structural (like Manage samples/steps/columns),
+  // not a value edit, so it takes effect immediately rather than waiting
+  // for Save. The new row is appended locally from the response instead
+  // of calling load() — a full reload would overwrite every other
+  // unsaved edit in entries/customValues/detailValues with the
+  // last-saved server state, discarding them along with it.
   async function handleDuplicateRow(row: LabWorkflowDetailRow) {
     setError(null);
     try {
@@ -267,7 +270,11 @@ export function WorkflowSection({
         method: "POST",
       });
       if (!res.ok) throw new Error();
-      load();
+      const data = await res.json();
+      setDetailRows((prev) => [...prev, data.row]);
+      if (data.values?.length > 0) {
+        setDetailValues((prev) => [...prev, ...data.values]);
+      }
     } catch {
       setError("Couldn't duplicate that row — try again.");
     }

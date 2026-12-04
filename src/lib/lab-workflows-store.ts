@@ -565,10 +565,10 @@ async function getDetailRow(id: string): Promise<LabWorkflowDetailRow | null> {
   return data as LabWorkflowDetailRow | null;
 }
 
-// "Duplicate row" — a redo of a sample that needs to be run again. Copies
-// every value already entered on the source row so the new attempt starts
-// as a snapshot of it rather than blank, since most of what changes on a
-// redo (Status, a reading) is a small edit on top of what's already there.
+// "Duplicate row" — a redo of a sample that needs to be run again, added
+// as a brand-new row with every cell blank (not a snapshot of the source
+// row's values) so a redo always starts from scratch rather than
+// assuming it repeats whatever was entered on the attempt before it.
 export async function duplicateDetailRow(
   rowId: string
 ): Promise<{ row: LabWorkflowDetailRow; values: LabWorkflowDetailValue[] }> {
@@ -591,22 +591,7 @@ export async function duplicateDetailRow(
     .single();
   if (rowError) throw new Error(rowError.message);
 
-  const { data: sourceValues, error: valuesError } = await getSupabase()
-    .from(DETAIL_VALUES_TABLE)
-    .select("*")
-    .eq("row_id", rowId);
-  if (valuesError) throw new Error(valuesError.message);
-
-  const copies = (sourceValues ?? []).filter((v) => v.value !== null);
-  if (copies.length === 0) {
-    return { row: newRow as LabWorkflowDetailRow, values: [] };
-  }
-  const { data: newValues, error: copyError } = await getSupabase()
-    .from(DETAIL_VALUES_TABLE)
-    .insert(copies.map((v) => ({ column_id: v.column_id, row_id: newRow.id, value: v.value })))
-    .select();
-  if (copyError) throw new Error(copyError.message);
-  return { row: newRow as LabWorkflowDetailRow, values: (newValues ?? []) as LabWorkflowDetailValue[] };
+  return { row: newRow as LabWorkflowDetailRow, values: [] };
 }
 
 // The attempt-1 row isn't removable here — it's tied to the sample's
