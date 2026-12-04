@@ -280,6 +280,9 @@ export function WorkflowSection({
     }
   }
 
+  // Same reasoning as handleDuplicateRow above — removes the row (and its
+  // values) from local state directly instead of calling load(), which
+  // would discard any other unsaved edit in the table along with it.
   async function handleDeleteRow(row: LabWorkflowDetailRow) {
     if (
       !window.confirm("Remove this redo row? Any values entered on it are deleted too. This can't be undone.")
@@ -292,7 +295,15 @@ export function WorkflowSection({
         method: "DELETE",
       });
       if (!res.ok) throw new Error();
-      load();
+      setDetailRows((prev) => prev.filter((r) => r.id !== row.id));
+      setDetailValues((prev) => prev.filter((v) => v.row_id !== row.id));
+      setDirtyDetailValueKeys((prev) => {
+        const next = new Set(prev);
+        for (const key of next) {
+          if (key.endsWith(`:${row.id}`)) next.delete(key);
+        }
+        return next;
+      });
     } catch {
       setError("Couldn't remove that row — try again.");
     }
