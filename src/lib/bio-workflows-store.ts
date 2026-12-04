@@ -514,6 +514,23 @@ export async function renameBioDetailColumn(
   return data as BioWorkflowDetailColumn;
 }
 
+// Mirrors reorderDetailColumns (lab-workflows-store.ts) — see its comment.
+export async function reorderBioDetailColumns(
+  workflowId: string,
+  orderedColumnIds: string[]
+): Promise<void> {
+  const supabase = getSupabase();
+  await Promise.all(
+    orderedColumnIds.map((columnId, index) =>
+      supabase
+        .from(DETAIL_COLUMNS_TABLE)
+        .update({ position: index + 1 })
+        .eq("id", columnId)
+        .eq("workflow_id", workflowId)
+    )
+  );
+}
+
 // Cascades to that column's values across every sample.
 export async function deleteBioDetailColumn(id: string): Promise<void> {
   const column = await getBioDetailColumn(id);

@@ -512,6 +512,28 @@ export async function renameDetailColumn(
   return data as LabWorkflowDetailColumn;
 }
 
+// Applies a full new ordering at once, same as reorderSteps — the
+// Manage detail columns dialog always submits the complete ordering
+// after a move, not one position at a time. `orderedColumnIds` only
+// covers the user-managed columns (whatever the dialog shows, which
+// already excludes Status); they're assigned positions starting at 1 so
+// the fixed Status column stays at its seeded position 0 regardless.
+export async function reorderDetailColumns(
+  workflowId: string,
+  orderedColumnIds: string[]
+): Promise<void> {
+  const supabase = getSupabase();
+  await Promise.all(
+    orderedColumnIds.map((columnId, index) =>
+      supabase
+        .from(DETAIL_COLUMNS_TABLE)
+        .update({ position: index + 1 })
+        .eq("id", columnId)
+        .eq("workflow_id", workflowId)
+    )
+  );
+}
+
 // Cascades to that column's values across every sample.
 export async function deleteDetailColumn(id: string): Promise<void> {
   const column = await getDetailColumn(id);

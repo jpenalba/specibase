@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { DETAIL_COLUMN_PRESETS, DetailColumnPreset } from "@/lib/lab-workflow-detail-columns";
 import { LabWorkflowDetailColumn } from "@/lib/lab-workflows-store";
 import { Button } from "@/components/ui/button";
@@ -115,6 +115,36 @@ export function ManageDetailColumnsDialog({
     }
   }
 
+  // Submits the whole new ordering at once, same as StepBuilder's own
+  // move — mirrors reorderDetailColumns/reorderBioDetailColumns, which
+  // only ever see the user-managed columns (Status is never part of
+  // manageableColumns, so it can't be moved and always stays first).
+  async function move(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= manageableColumns.length) return;
+    const next = [...manageableColumns];
+    [next[index], next[target]] = [next[target], next[index]];
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`${apiBase}/${workflowId}/detail-columns`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderedColumnIds: next.map((c) => c.id) }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.errors?.join(" ") ?? "Couldn't reorder the columns.");
+        return;
+      }
+      onSaved();
+    } catch {
+      setError("Couldn't reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDelete(column: LabWorkflowDetailColumn) {
     if (
       !window.confirm(
@@ -145,8 +175,9 @@ export function ManageDetailColumnsDialog({
         <DialogHeader>
           <DialogTitle>Manage detail columns</DialogTitle>
           <DialogDescription>
-            Columns for the Detailed view. Sample ID and Status are always there — everything
-            else is built one column at a time, picked from a preset or fully custom.
+            Columns for the Detailed view. Sample ID and Status are always there and always first
+            — everything else is built one column at a time, picked from a preset or fully
+            custom, and can be reordered with the arrows below.
           </DialogDescription>
         </DialogHeader>
 
@@ -154,7 +185,7 @@ export function ManageDetailColumnsDialog({
 
         {manageableColumns.length > 0 && (
           <ul className="grid gap-1.5">
-            {manageableColumns.map((column) => (
+            {manageableColumns.map((column, index) => (
               <li
                 key={column.id}
                 className="flex items-center gap-2 rounded-md border border-input px-2 py-1.5"
@@ -194,6 +225,24 @@ export function ManageDetailColumnsDialog({
                       onClick={() => startRename(column)}
                     >
                       {column.label}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => move(index, -1)}
+                      disabled={busy || index === 0}
+                      className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-30"
+                      aria-label={`Move ${column.label} up`}
+                    >
+                      <ChevronUp className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => move(index, 1)}
+                      disabled={busy || index === manageableColumns.length - 1}
+                      className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-30"
+                      aria-label={`Move ${column.label} down`}
+                    >
+                      <ChevronDown className="size-4" />
                     </button>
                     <button
                       type="button"
