@@ -42,22 +42,34 @@ const KNOWN_KEYS = new Set(ALL_FIELDS.map((f) => f.key));
 
 // Papa.parse(file, ...) hands the File straight to FileReader, which
 // defaults to decoding it as UTF-8 — fine for a file that actually is
-// UTF-8, but a CSV saved by Excel's plain "CSV" export on Windows (very
-// common outside the US, and exactly how a sheet with accented place
-// names like "Pfefferhöhe" or "Prévènquire" tends to get produced) is
-// Windows-1252, not UTF-8. Decoding those bytes as UTF-8 doesn't error;
-// it silently turns every accented byte into the U+FFFD replacement
-// character, which then fails Locality's character check — looking
-// exactly like an unsupported-alphabet problem when the real cause is
-// the file's own encoding. Reading the bytes ourselves and falling back
-// to Windows-1252 only when they aren't valid UTF-8 avoids that.
+// UTF-8, but a CSV saved by an older/non-US spreadsheet export often
+// isn't. Decoding non-UTF-8 bytes as UTF-8 doesn't error; it silently
+// turns every accented byte into the U+FFFD replacement character, which
+// then fails Locality's character check — looking exactly like an
+// unsupported-alphabet problem when the real cause is the file's own
+// encoding. There are two common single-byte culprits, and they need to
+// be told apart rather than just picking one: Windows-1252 (Excel's
+// plain "CSV" export on Windows) and Mac OS Roman (an older Mac export —
+// e.g. a sheet with "Prévènquire" or "Pont Albières" saved that way).
+// Windows-1252 leaves five byte values (0x81, 0x8D, 0x8F, 0x90, 0x9D)
+// undefined, which real Windows-1252 text never actually contains since
+// Windows itself never emits them; decoding one of those bytes is a
+// reliable signal the file is something else, at which point Mac OS
+// Roman is tried instead, since (unlike Windows-1252) it has a defined
+// letter for every byte value and is the other encoding actually seen in
+// the wild here.
 async function readCsvText(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
   } catch {
-    return new TextDecoder("windows-1252").decode(buffer);
+    // Not valid UTF-8 — fall through to the single-byte encodings below.
   }
+  const win1252 = new TextDecoder("windows-1252").decode(buffer);
+  if (/[\u0080-\u009F]/.test(win1252)) {
+    return new TextDecoder("macintosh").decode(buffer);
+  }
+  return win1252;
 }
 
 // Renames every key in `row` that's a header mapped to a custom column

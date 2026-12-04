@@ -1,5 +1,5 @@
 import { getSupabase } from "./supabase";
-import { RawRow, validateRow } from "./validation";
+import { RawRow, validateRow, isMissingDataValue } from "./validation";
 import { normalizeFieldsForStorage } from "./samples-store";
 import { CollectionType } from "./collection-types";
 import { matchGbifSpeciesBatch, applyGbifClassificationToRow } from "./gbif";
@@ -278,8 +278,10 @@ export async function insertCollectionSample(
     species: species.trim(),
     ...normalizeFieldsForStorage(rest),
   };
-  if (latitude?.trim()) insertValues.latitude = Number(latitude);
-  if (longitude?.trim()) insertValues.longitude = Number(longitude);
+  // "na"/"n/a"/etc (isMissingDataValue) are omitted the same way blank
+  // coordinates are, rather than storing Number("na") as NaN.
+  if (latitude?.trim() && !isMissingDataValue(latitude)) insertValues.latitude = Number(latitude);
+  if (longitude?.trim() && !isMissingDataValue(longitude)) insertValues.longitude = Number(longitude);
 
   const { data, error } = await getSupabase()
     .from(SAMPLES_TABLE)

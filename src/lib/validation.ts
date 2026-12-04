@@ -16,10 +16,11 @@ function isBlank(value: string | undefined): boolean {
 }
 
 // Common spreadsheet conventions for "no data here" — treated the same
-// as an empty cell for Locality specifically, which is the one field
-// that has to tell "missing" apart from "a real value" (see
+// as an empty cell for Latitude, Longitude, and Locality, the fields
+// that have to tell "missing" apart from "a real value" to decide
+// whether a sample is locatable at all (see latProvided/lonProvided/
 // localityProvided below). "-" only matches as a lone hyphen, not a
-// hyphenated place name.
+// hyphenated place name (or a negative-sign prefix on a coordinate).
 const MISSING_DATA_TOKENS = new Set(["na", "n/a", "not applicable", "-"]);
 
 export function isMissingDataValue(value: string | undefined): boolean {
@@ -80,8 +81,8 @@ export function validateRow(
   // Location is entirely optional — Sample ID and Species are the only
   // required fields. Latitude/longitude/locality are just format-checked
   // when they're actually given.
-  const latProvided = !isBlank(row.latitude);
-  const lonProvided = !isBlank(row.longitude);
+  const latProvided = !isBlank(row.latitude) && !isMissingDataValue(row.latitude);
+  const lonProvided = !isBlank(row.longitude) && !isMissingDataValue(row.longitude);
   const localityProvided = !isBlank(row.locality) && !isMissingDataValue(row.locality);
 
   if (localityProvided) {

@@ -182,8 +182,10 @@ export async function insertSample(row: RawRow, ownerId: string): Promise<Insert
   };
   // Coordinates are optional (see validateRow) — omit them rather than
   // storing Number("") as 0, which would be a real, wrong latitude.
-  if (latitude?.trim()) insertValues.latitude = Number(latitude);
-  if (longitude?.trim()) insertValues.longitude = Number(longitude);
+  // "na"/"n/a"/etc (isMissingDataValue) are omitted the same way, rather
+  // than storing Number("na") as NaN.
+  if (latitude?.trim() && !isMissingDataValue(latitude)) insertValues.latitude = Number(latitude);
+  if (longitude?.trim() && !isMissingDataValue(longitude)) insertValues.longitude = Number(longitude);
 
   const { data, error } = await getSupabase()
     .from(TABLE)
@@ -269,7 +271,7 @@ export async function updateSample(
       patch.species = normalized.species.trim();
     } else if (key === "latitude" || key === "longitude") {
       const value = normalized[key];
-      patch[key] = value?.trim() ? Number(value) : null;
+      patch[key] = value?.trim() && !isMissingDataValue(value) ? Number(value) : null;
     } else {
       const value = normalized[key]?.trim();
       patch[key] = value ? value : null;
