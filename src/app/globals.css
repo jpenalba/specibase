@@ -1,22 +1,30 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* The site's "natural" palette — five colors (an off-white, a pale sage,
+   a mid sage-green, a deep forest green, and a near-black charcoal) that
+   every token below is built from. Where a role needs an in-between
+   tone (muted-foreground's dimmed text, borders, the focus ring) that
+   none of the five directly covers, it's a blend of two of them rather
+   than an unrelated color, called out at each one. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --card: #ffffff;
-  --card-foreground: #171717;
-  --border: #e5e5e5;
-  --input: #e5e5e5;
-  --ring: #a1a1a1;
-  --primary: #171717;
-  --primary-foreground: #fafafa;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #171717;
-  --muted: #f5f5f5;
-  --muted-foreground: #737373;
-  --accent: #f5f5f5;
-  --accent-foreground: #171717;
+  --background: #f7f8f5;
+  --foreground: #303735;
+  --card: #f7f8f5;
+  --card-foreground: #303735;
+  --border: #e7ebe4;
+  --input: #e7ebe4;
+  --ring: #899c87;
+  --primary: #303735;
+  --primary-foreground: #f7f8f5;
+  --secondary: #e7ebe4;
+  --secondary-foreground: #303735;
+  --muted: #e7ebe4;
+  /* Blend of --ring and --foreground (roughly even) — dimmer than body
+     text but still clears 4.5:1 against both --background and --muted. */
+  --muted-foreground: #5d6a5e;
+  --accent: #e7ebe4;
+  --accent-foreground: #303735;
   --destructive: #dc2626;
   --destructive-foreground: #fafafa;
   --success: #dcfce7;
@@ -61,21 +69,30 @@
    explicit data-theme, which always wins over prefers-color-scheme. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --card: #171717;
-    --card-foreground: #ededed;
-    --border: #2e2e2e;
-    --input: #2e2e2e;
-    --ring: #525252;
-    --primary: #ededed;
-    --primary-foreground: #171717;
-    --secondary: #262626;
-    --secondary-foreground: #ededed;
-    --muted: #262626;
-    --muted-foreground: #a3a3a3;
-    --accent: #262626;
-    --accent-foreground: #ededed;
+    --background: #303735;
+    --foreground: #e7ebe4;
+    /* The deep forest green, not the near-black --background, so a card
+       reads as a distinct (slightly lighter, slightly greener) surface
+       rather than blending into the page. */
+    --card: #33483f;
+    --card-foreground: #e7ebe4;
+    /* Blend of --card and --ring (mostly --card) — a subtle edge, same
+       magnitude as --background/--card's own difference. */
+    --border: #40554a;
+    --input: #40554a;
+    --ring: #899c87;
+    --primary: #e7ebe4;
+    --primary-foreground: #303735;
+    /* Blend of --card and --ring (further toward --ring than --border
+       above) — a step lighter than --card for a hover/panel surface. */
+    --secondary: #4d6155;
+    --secondary-foreground: #e7ebe4;
+    --muted: #4d6155;
+    /* Blend of --ring and --border (roughly even) — dimmer than body
+       text but still clears 4.5:1 against --background and --card. */
+    --muted-foreground: #afbcac;
+    --accent: #4d6155;
+    --accent-foreground: #e7ebe4;
     --success: #14532d;
     --success-foreground: #86efac;
     --warning: #713f12;
@@ -84,21 +101,21 @@
 }
 
 :root[data-theme="dark"] {
-  --background: #0a0a0a;
-  --foreground: #ededed;
-  --card: #171717;
-  --card-foreground: #ededed;
-  --border: #2e2e2e;
-  --input: #2e2e2e;
-  --ring: #525252;
-  --primary: #ededed;
-  --primary-foreground: #171717;
-  --secondary: #262626;
-  --secondary-foreground: #ededed;
-  --muted: #262626;
-  --muted-foreground: #a3a3a3;
-  --accent: #262626;
-  --accent-foreground: #ededed;
+  --background: #303735;
+  --foreground: #e7ebe4;
+  --card: #33483f;
+  --card-foreground: #e7ebe4;
+  --border: #40554a;
+  --input: #40554a;
+  --ring: #899c87;
+  --primary: #e7ebe4;
+  --primary-foreground: #303735;
+  --secondary: #4d6155;
+  --secondary-foreground: #e7ebe4;
+  --muted: #4d6155;
+  --muted-foreground: #afbcac;
+  --accent: #4d6155;
+  --accent-foreground: #e7ebe4;
   --success: #14532d;
   --success-foreground: #86efac;
   --warning: #713f12;
@@ -134,14 +151,25 @@ body {
   --tw-prose-td-borders: var(--border);
 }
 
-/* The logo artwork (public/logo.png) is dark grey line art on a
-   transparent background — inverting it in dark mode turns it light grey
-   instead of leaving it low-contrast against a near-black page. */
+/* The logo (public/logo.svg / logo-dark.svg) uses real brand colors
+   rather than grey line art, so a CSS filter can't adapt it between
+   themes the way the old logo.png's invert() did — instead both
+   versions are rendered (see Logo, src/components/logo.tsx) and these
+   rules show only the one that matches the active theme. */
+.theme-logo-dark {
+  display: none;
+}
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .theme-invert {
-    filter: invert(1);
+  :root:not([data-theme="light"]) .theme-logo-light {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .theme-logo-dark {
+    display: inline;
   }
 }
-:root[data-theme="dark"] .theme-invert {
-  filter: invert(1);
+:root[data-theme="dark"] .theme-logo-light {
+  display: none;
+}
+:root[data-theme="dark"] .theme-logo-dark {
+  display: inline;
 }

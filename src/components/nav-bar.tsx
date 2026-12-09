@@ -6,6 +6,7 @@ import { CurrentUser } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "@/components/account/account-menu";
 import { NotificationBell } from "@/components/account/notification-bell";
+import { Logo } from "@/components/logo";
 import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
@@ -23,15 +24,7 @@ export function NavBar({ user }: { user: CurrentUser | null }) {
     <nav className="border-b border-border">
       <div className="mx-auto flex max-w-6xl items-center gap-1 px-6 py-3 sm:px-10">
         <Link href="/" className="mr-4 flex items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a
-              small, static nav-bar icon isn't worth next/image's overhead */}
-          <img
-            src="/logo.png"
-            alt=""
-            width={39}
-            height={44}
-            className="theme-invert"
-          />
+          <Logo width={41} height={44} />
           <span className="text-xl font-semibold">Specibase</span>
         </Link>
         {/* No user means either the visitor hasn't signed in yet or auth

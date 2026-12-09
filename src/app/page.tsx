@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Database, FolderKanban, Archive, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/logo";
 
 const CAPABILITIES = [
   {
@@ -64,9 +65,7 @@ export default function Home() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-16 p-6 sm:p-10">
       <div className="flex flex-col items-center gap-5 pt-8 text-center sm:pt-16">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a small,
-            static hero image isn't worth next/image's overhead */}
-        <img src="/logo.png" alt="" width={64} height={72} className="theme-invert" />
+        <Logo width={68} height={72} />
         <div className="flex flex-col gap-3">
           <h1 className="text-3xl font-semibold sm:text-4xl">Specibase</h1>
           <p className="mx-auto max-w-xl text-balance text-muted-foreground">
