@@ -367,6 +367,21 @@ create table if not exists gbif_species_layers (
   style text not null default 'classic.point'
 );
 
+-- Caches GBIF-sourced species descriptions/photos — see
+-- supabase/migrations/0046_species_info_cache.sql and
+-- src/lib/species-info-store.ts. Shared across every account like
+-- gbif_species_layers above, for the same reason: the same species'
+-- GBIF profile is identical no matter who's looking it up.
+create table if not exists species_info_cache (
+  species_name text primary key,
+  usage_key integer,
+  description text,
+  description_source text,
+  image_url text,
+  image_source text,
+  fetched_at timestamptz not null default now()
+);
+
 -- Lab Workflow: a project can have any number of customizable workflows,
 -- each a sequence of steps tracked per enrolled sample. See
 -- supabase/migrations/0007_lab_workflows.sql for the per-table notes.
@@ -808,6 +823,7 @@ alter table collection_samples enable row level security;
 alter table collection_custom_columns enable row level security;
 alter table collection_custom_values enable row level security;
 alter table gbif_species_layers enable row level security;
+alter table species_info_cache enable row level security;
 alter table lab_workflows enable row level security;
 alter table lab_workflow_steps enable row level security;
 alter table lab_workflow_samples enable row level security;

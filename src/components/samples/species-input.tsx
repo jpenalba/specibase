@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { GbifSpeciesSuggestion, GbifClassification } from "@/lib/gbif";
 import { Input } from "@/components/ui/input";
+import { SpeciesInfoDialog } from "./species-info-dialog";
 
 // Free-text species input with a GBIF-backed autocomplete dropdown — never
 // blocks on a match (an undescribed species or morphospecies code is a
@@ -64,21 +65,25 @@ export function SpeciesInput({
 
   return (
     <div className="relative">
-      <Input
-        id={id}
-        value={value}
-        autoComplete="off"
-        onChange={(e) => {
-          onChange(e.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => {
-          // Delayed so a suggestion's onMouseDown (which also
-          // preventDefaults the focus change) has a chance to run first.
-          setTimeout(() => setOpen(false), 150);
-        }}
-      />
+      <div className="flex items-center gap-1">
+        <Input
+          id={id}
+          value={value}
+          autoComplete="off"
+          className="flex-1"
+          onChange={(e) => {
+            onChange(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => {
+            // Delayed so a suggestion's onMouseDown (which also
+            // preventDefaults the focus change) has a chance to run first.
+            setTimeout(() => setOpen(false), 150);
+          }}
+        />
+        {value.trim() && <SpeciesInfoDialog species={value} />}
+      </div>
       {open && value.trim() && (
         <div className="absolute top-full left-0 z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-input bg-card shadow-md">
           {searching ? (

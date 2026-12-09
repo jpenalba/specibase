@@ -170,6 +170,121 @@ export async function matchGbifSpeciesBatch(
   return new Map(entries);
 }
 
+// GBIF's description/media text and HTML come straight from whichever
+// checklist dataset (EOL, IUCN, etc.) supplied them — stripped down to
+// plain text here since callers only ever render this as a text node,
+// never raw HTML. Deliberately simple (no real HTML parser): this is
+// reference text for display, not anything security-sensitive.
+function stripHtml(value: string): string {
+  return value
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export type GbifDescription = { text: string; source: string | null };
+
+// GBIF's own species-description endpoint — text pulled from whichever
+// checklist dataset(s) described this taxon (EOL, IUCN Red List, etc.),
+// not written by GBIF itself. Coverage is inconsistent: most species
+// have nothing here at all, which is why this returns null rather than
+// throwing — an absent description is an expected, normal case for a
+// caller to show as "no description available", not an error.
+export async function fetchSpeciesDescription(usageKey: number): Promise<GbifDescription | null> {
+  const url = `https://api.gbif.org/v1/species/${usageKey}/descriptions?limit=50`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`GBIF species descriptions failed (${res.status})`);
+  }
+  const data: unknown = await res.json();
+  if (!data || typeof data !== "object" || !Array.isArray((data as Record<string, unknown>).results)) {
+    return null;
+  }
+  const results = (data as { results: unknown[] }).results.filter(
+    (r): r is Record<string, unknown> => typeof r === "object" && r !== null
+  );
+
+  // English only — a description in another language isn't something
+  // this app can usefully show without translating it. Prefer a general
+  // overview ("GENERAL") over a narrower one (distribution, morphology,
+  // etc.) when both exist, but fall back to whatever English text there
+  // is rather than showing nothing when only a narrower type was given.
+  const english = results.filter((r) => r.language === "eng" && typeof r.description === "string");
+  const best =
+    english.find((r) => r.type === "GENERAL") ?? english[0];
+  if (!best) return null;
+
+  const text = stripHtml(best.description as string);
+  if (!text) return null;
+
+  return {
+    text,
+    source: typeof best.source === "string" ? best.source : null,
+  };
+}
+
+export type GbifImage = { url: string; source: string | null };
+
+// A representative photo for the species. Tries GBIF's own
+// species-media endpoint first (sourced from the same checklist datasets
+// as the description above); if that has nothing — common, since media
+// coverage there is sparser than occurrence records' own photos — falls
+// back to the most recent occurrence record for this taxon that actually
+// has a still image attached. Either source can come up empty, which is
+// an expected, normal case (same reasoning as fetchSpeciesDescription).
+export async function fetchSpeciesImage(usageKey: number): Promise<GbifImage | null> {
+  const mediaUrl = `https://api.gbif.org/v1/species/${usageKey}/media?limit=20`;
+  const mediaRes = await fetch(mediaUrl);
+  if (!mediaRes.ok) {
+    throw new Error(`GBIF species media failed (${mediaRes.status})`);
+  }
+  const mediaData: unknown = await mediaRes.json();
+  const mediaResults = Array.isArray((mediaData as Record<string, unknown>)?.results)
+    ? ((mediaData as { results: unknown[] }).results.filter(
+        (r): r is Record<string, unknown> => typeof r === "object" && r !== null
+      ))
+    : [];
+  const stillImage = mediaResults.find(
+    (r) => r.type === "StillImage" && typeof r.identifier === "string"
+  );
+  if (stillImage) {
+    return {
+      url: stillImage.identifier as string,
+      source: typeof stillImage.publisher === "string" ? stillImage.publisher : null,
+    };
+  }
+
+  const occUrl = `https://api.gbif.org/v1/occurrence/search?taxonKey=${usageKey}&mediaType=StillImage&limit=1`;
+  const occRes = await fetch(occUrl);
+  if (!occRes.ok) {
+    throw new Error(`GBIF occurrence search failed (${occRes.status})`);
+  }
+  const occData: unknown = await occRes.json();
+  const occResults = Array.isArray((occData as Record<string, unknown>)?.results)
+    ? (occData as { results: unknown[] }).results
+    : [];
+  const firstOccurrence = occResults.find(
+    (r): r is Record<string, unknown> => typeof r === "object" && r !== null
+  );
+  const occMedia = Array.isArray(firstOccurrence?.media) ? (firstOccurrence.media as unknown[]) : [];
+  const occImage = occMedia.find(
+    (m): m is Record<string, unknown> =>
+      typeof m === "object" && m !== null && (m as Record<string, unknown>).type === "StillImage" &&
+      typeof (m as Record<string, unknown>).identifier === "string"
+  );
+  if (!occImage) return null;
+  return {
+    url: occImage.identifier as string,
+    source: typeof firstOccurrence?.recordedBy === "string" ? (firstOccurrence.recordedBy as string) : null,
+  };
+}
+
 // Fills genus/family/taxon_order/taxon_class from a resolved match, but
 // only where the row doesn't already carry an explicit value for that
 // column — e.g. a CSV that already supplied its own Genus column wins.
