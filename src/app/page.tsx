@@ -1,34 +1,38 @@
 import Link from "next/link";
 import { Database, FolderKanban, Archive, ClipboardList } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
+import { getCurrentUser } from "@/lib/current-user";
+import { listProjectsForUser } from "@/lib/projects-store";
+import { countSamples } from "@/lib/samples-store";
+import { listCollections } from "@/lib/collections-store";
+import { listProtocols } from "@/lib/protocols-store";
+
+function plural(count: number, singular: string, pluralForm: string): string {
+  return count === 1 ? singular : pluralForm;
+}
 
 const CAPABILITIES = [
   {
     href: "/projects",
     icon: FolderKanban,
-    title: "Projects",
     description:
       "Main functionality of Specibase — create projects, add samples, and manage workflows from start to finish. Compile relevant information, write notes, link protocols and share projects with collaborators to take advantage of the full capability.",
   },
   {
     href: "/database",
     icon: Database,
-    title: "Database",
     description:
       "Contains the samples across all projects and collections. The main database can be searched, filtered, and mapped with markers being styled by any field. Additional feature of being able to overlap a heatmap of GBIF occurrence data for any species.",
   },
   {
     href: "/collections",
     icon: Archive,
-    title: "Collections",
     description:
       "Track field, museum or collaborator sample sets that may be relevant to research but does not necessarily belong to a particular project.",
   },
   {
     href: "/protocols",
     icon: ClipboardList,
-    title: "Protocols",
     description:
       "Keep field, lab, and bioinformatic protocols in one place either as an uploaded PDF or build directly in Specibase and link protocols to specific projects.",
   },
@@ -61,7 +65,33 @@ const QUICK_START = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  // The homepage is only ever reached signed in (middleware.ts redirects
+  // "/" to /login otherwise) — the null fallback here is only defensive,
+  // same as layout.tsx's own getCurrentUser().catch(() => null) and for
+  // the same reason: before NEXT_PUBLIC_SUPABASE_* is configured, this
+  // throws rather than returning null. Falling back here just shows every
+  // count as 0 instead of a 500.
+  const user = await getCurrentUser().catch(() => null);
+  const [projects, sampleCount, collections, protocols] = user
+    ? await Promise.all([
+        listProjectsForUser(user.id),
+        countSamples(user.id),
+        listCollections(user.id),
+        listProtocols(user.id),
+      ])
+    : [[], 0, [], []];
+  const activeProjectCount = projects.filter((p) => p.status === "in_progress").length;
+  const collectionCount = collections.length;
+  const protocolCount = protocols.length;
+
+  const titles = [
+    `${activeProjectCount} active ${plural(activeProjectCount, "Project", "Projects")}`,
+    `${sampleCount} ${plural(sampleCount, "sample", "samples")} in the database`,
+    `${collectionCount} ${plural(collectionCount, "Collection", "Collections")}`,
+    `${protocolCount} ${plural(protocolCount, "Protocol", "Protocols")}`,
+  ];
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-16 p-6 sm:p-10">
       <div className="flex flex-col items-center gap-5 pt-8 text-center sm:pt-16">
@@ -76,25 +106,17 @@ export default function Home() {
             members.
           </p>
         </div>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button asChild>
-            <Link href="/projects">Browse projects</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/database">Open the database</Link>
-          </Button>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {CAPABILITIES.map(({ href, icon: Icon, title, description }) => (
+        {CAPABILITIES.map(({ href, icon: Icon, description }, i) => (
           <Link
             key={href}
             href={href}
             className="flex flex-col gap-2 rounded-lg border border-border p-5 transition-colors hover:bg-accent"
           >
             <Icon className="size-5 text-muted-foreground" />
-            <h2 className="font-medium">{title}</h2>
+            <h2 className="font-medium">{titles[i]}</h2>
             <p className="text-sm text-muted-foreground">{description}</p>
           </Link>
         ))}

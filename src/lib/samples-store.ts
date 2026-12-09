@@ -46,6 +46,19 @@ export async function readSamples(ownerId: string): Promise<SampleRecord[]> {
   return attachCustomValues(samples, await listAllCustomValues());
 }
 
+// A head-count query (no rows actually returned) rather than
+// readSamples(ownerId).length — used by the home page's stat, which has
+// no use for the full rows themselves.
+export async function countSamples(ownerId: string): Promise<number> {
+  const { count, error } = await getSupabase()
+    .from(TABLE)
+    .select("*", { count: "exact", head: true })
+    .eq("owner_id", ownerId)
+    .is("deleted_at", null);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 // Which of `sampleIds` the given account actually owns — used as a
 // defense-in-depth check before linking samples into a project (an Editor
 // can link one of their own existing samples in; the picker offering them
