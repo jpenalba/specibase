@@ -57,7 +57,7 @@ export function AppShell({
       <div
         className={cn(
           "flex min-h-full flex-1 flex-col",
-          user && (collapsed ? "ml-16" : "ml-56")
+          user && (collapsed ? "md:ml-16" : "md:ml-56")
         )}
       >
         <NavBar user={user} />

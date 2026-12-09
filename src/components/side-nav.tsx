@@ -21,7 +21,10 @@ import { InviteUserDialog } from "@/components/account/invite-user-dialog";
 // Same icons as the homepage's own capability cards (src/app/page.tsx) —
 // Logs has no homepage card of its own, so it gets a reasonable icon of
 // its own (History) rather than reusing one of the other four.
-const LINKS = [
+// Exported for mobile-nav.tsx, the dropdown-menu equivalent of this rail
+// shown below the `md` breakpoint — both render the same set of links
+// styled the same way, just in a different container.
+export const LINKS = [
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/database", label: "Database", icon: Database },
   { href: "/collections", label: "Collections", icon: Archive },
@@ -29,9 +32,9 @@ const LINKS = [
   { href: "/logs", label: "Logs", icon: History },
 ];
 
-const ITEM_CLASS =
+export const ITEM_CLASS =
   "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground";
-const ACTIVE_ITEM_CLASS = "bg-accent font-medium text-accent-foreground";
+export const ACTIVE_ITEM_CLASS = "bg-accent font-medium text-accent-foreground";
 
 // The app's main section nav — a fixed, full-height rail on the left
 // (see app-shell.tsx, which reserves this same width on the main content
@@ -44,6 +47,11 @@ const ACTIVE_ITEM_CLASS = "bg-accent font-medium text-accent-foreground";
 // Specibase live at this rail's bottom, moved out of the account
 // dropdown (see account-menu.tsx) since they're account-wide actions,
 // same category as everything above them, not profile/settings actions.
+//
+// Hidden below the `md` breakpoint — a fixed rail would permanently eat
+// into a phone-sized viewport's width. mobile-nav.tsx takes its place
+// there instead: a dropdown opened from the top bar, out of the way
+// until the user actually wants it.
 export function SideNav({
   collapsed,
   onToggleCollapsed,
@@ -58,7 +66,7 @@ export function SideNav({
     <>
       <nav
         className={cn(
-          "fixed inset-y-0 left-0 z-30 flex flex-col bg-sidebar transition-[width] duration-150",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar transition-[width] duration-150 md:flex",
           collapsed ? "w-16" : "w-56"
         )}
       >
