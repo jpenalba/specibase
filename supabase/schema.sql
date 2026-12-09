@@ -367,16 +367,15 @@ create table if not exists gbif_species_layers (
   style text not null default 'classic.point'
 );
 
--- Caches GBIF-sourced species descriptions/photos — see
--- supabase/migrations/0046_species_info_cache.sql and
+-- Caches a GBIF-sourced species photo (+ the usageKey needed to link to
+-- its GBIF species page) — see supabase/migrations/0046_species_info_cache.sql,
+-- 0047_species_info_cache_drop_description.sql, and
 -- src/lib/species-info-store.ts. Shared across every account like
 -- gbif_species_layers above, for the same reason: the same species'
 -- GBIF profile is identical no matter who's looking it up.
 create table if not exists species_info_cache (
   species_name text primary key,
   usage_key integer,
-  description text,
-  description_source text,
   image_url text,
   image_source text,
   fetched_at timestamptz not null default now()

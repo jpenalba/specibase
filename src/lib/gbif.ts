@@ -170,74 +170,60 @@ export async function matchGbifSpeciesBatch(
   return new Map(entries);
 }
 
-// GBIF's description/media text and HTML come straight from whichever
-// checklist dataset (EOL, IUCN, etc.) supplied them — stripped down to
-// plain text here since callers only ever render this as a text node,
-// never raw HTML. Deliberately simple (no real HTML parser): this is
-// reference text for display, not anything security-sensitive.
-function stripHtml(value: string): string {
-  return value
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+export type GbifImage = { url: string; source: string | null };
+
+function firstStillImage(media: unknown[]): Record<string, unknown> | null {
+  return (
+    (media.find(
+      (m): m is Record<string, unknown> =>
+        typeof m === "object" &&
+        m !== null &&
+        (m as Record<string, unknown>).type === "StillImage" &&
+        typeof (m as Record<string, unknown>).identifier === "string"
+    ) as Record<string, unknown> | undefined) ?? null
+  );
 }
 
-export type GbifDescription = { text: string; source: string | null };
-
-// GBIF's own species-description endpoint — text pulled from whichever
-// checklist dataset(s) described this taxon (EOL, IUCN Red List, etc.),
-// not written by GBIF itself. Coverage is inconsistent: most species
-// have nothing here at all, which is why this returns null rather than
-// throwing — an absent description is an expected, normal case for a
-// caller to show as "no description available", not an error.
-export async function fetchSpeciesDescription(usageKey: number): Promise<GbifDescription | null> {
-  const url = `https://api.gbif.org/v1/species/${usageKey}/descriptions?limit=50`;
+async function firstOccurrenceImage(
+  usageKey: number,
+  extraParams: string
+): Promise<GbifImage | null> {
+  const url = `https://api.gbif.org/v1/occurrence/search?taxonKey=${usageKey}&mediaType=StillImage&limit=1${extraParams}`;
   const res = await fetch(url);
   if (!res.ok) {
-    throw new Error(`GBIF species descriptions failed (${res.status})`);
+    throw new Error(`GBIF occurrence search failed (${res.status})`);
   }
   const data: unknown = await res.json();
-  if (!data || typeof data !== "object" || !Array.isArray((data as Record<string, unknown>).results)) {
-    return null;
-  }
-  const results = (data as { results: unknown[] }).results.filter(
+  const results = Array.isArray((data as Record<string, unknown>)?.results)
+    ? (data as { results: unknown[] }).results
+    : [];
+  const occurrence = results.find(
     (r): r is Record<string, unknown> => typeof r === "object" && r !== null
   );
-
-  // English only — a description in another language isn't something
-  // this app can usefully show without translating it. Prefer a general
-  // overview ("GENERAL") over a narrower one (distribution, morphology,
-  // etc.) when both exist, but fall back to whatever English text there
-  // is rather than showing nothing when only a narrower type was given.
-  const english = results.filter((r) => r.language === "eng" && typeof r.description === "string");
-  const best =
-    english.find((r) => r.type === "GENERAL") ?? english[0];
-  if (!best) return null;
-
-  const text = stripHtml(best.description as string);
-  if (!text) return null;
-
+  if (!occurrence) return null;
+  const media = Array.isArray(occurrence.media) ? (occurrence.media as unknown[]) : [];
+  const image = firstStillImage(media);
+  if (!image) return null;
   return {
-    text,
-    source: typeof best.source === "string" ? best.source : null,
+    url: image.identifier as string,
+    source: typeof occurrence.recordedBy === "string" ? (occurrence.recordedBy as string) : null,
   };
 }
 
-export type GbifImage = { url: string; source: string | null };
-
-// A representative photo for the species. Tries GBIF's own
-// species-media endpoint first (sourced from the same checklist datasets
-// as the description above); if that has nothing — common, since media
-// coverage there is sparser than occurrence records' own photos — falls
-// back to the most recent occurrence record for this taxon that actually
-// has a still image attached. Either source can come up empty, which is
-// an expected, normal case (same reasoning as fetchSpeciesDescription).
+// A representative photo for the species. GBIF has no "does this image
+// actually show the organism" signal to filter on, so this is a best
+// effort, in order:
+//   1. GBIF's own species-media endpoint (sourced from checklist
+//      datasets like EOL) — whatever it returns first, no ranking.
+//   2. An occurrence record restricted to basisOfRecord=HUMAN_OBSERVATION
+//      (field sightings, e.g. iNaturalist via GBIF) — these are far more
+//      likely to actually be a photo of the live organism than...
+//   3. ...any occurrence record at all, which also includes preserved
+//      museum specimens, herbarium sheets, specimen labels, jars, traps,
+//      or habitat shots attached to the same record — the fallback of
+//      last resort, since a photo of *something* related beats none.
+// Any tier can come up empty, which is an expected, normal case, not an
+// error — most species have no usable photo through any of these.
 export async function fetchSpeciesImage(usageKey: number): Promise<GbifImage | null> {
   const mediaUrl = `https://api.gbif.org/v1/species/${usageKey}/media?limit=20`;
   const mediaRes = await fetch(mediaUrl);
@@ -246,13 +232,9 @@ export async function fetchSpeciesImage(usageKey: number): Promise<GbifImage | n
   }
   const mediaData: unknown = await mediaRes.json();
   const mediaResults = Array.isArray((mediaData as Record<string, unknown>)?.results)
-    ? ((mediaData as { results: unknown[] }).results.filter(
-        (r): r is Record<string, unknown> => typeof r === "object" && r !== null
-      ))
+    ? (mediaData as { results: unknown[] }).results
     : [];
-  const stillImage = mediaResults.find(
-    (r) => r.type === "StillImage" && typeof r.identifier === "string"
-  );
+  const stillImage = firstStillImage(mediaResults);
   if (stillImage) {
     return {
       url: stillImage.identifier as string,
@@ -260,29 +242,10 @@ export async function fetchSpeciesImage(usageKey: number): Promise<GbifImage | n
     };
   }
 
-  const occUrl = `https://api.gbif.org/v1/occurrence/search?taxonKey=${usageKey}&mediaType=StillImage&limit=1`;
-  const occRes = await fetch(occUrl);
-  if (!occRes.ok) {
-    throw new Error(`GBIF occurrence search failed (${occRes.status})`);
-  }
-  const occData: unknown = await occRes.json();
-  const occResults = Array.isArray((occData as Record<string, unknown>)?.results)
-    ? (occData as { results: unknown[] }).results
-    : [];
-  const firstOccurrence = occResults.find(
-    (r): r is Record<string, unknown> => typeof r === "object" && r !== null
-  );
-  const occMedia = Array.isArray(firstOccurrence?.media) ? (firstOccurrence.media as unknown[]) : [];
-  const occImage = occMedia.find(
-    (m): m is Record<string, unknown> =>
-      typeof m === "object" && m !== null && (m as Record<string, unknown>).type === "StillImage" &&
-      typeof (m as Record<string, unknown>).identifier === "string"
-  );
-  if (!occImage) return null;
-  return {
-    url: occImage.identifier as string,
-    source: typeof firstOccurrence?.recordedBy === "string" ? (firstOccurrence.recordedBy as string) : null,
-  };
+  const humanObserved = await firstOccurrenceImage(usageKey, "&basisOfRecord=HUMAN_OBSERVATION");
+  if (humanObserved) return humanObserved;
+
+  return firstOccurrenceImage(usageKey, "");
 }
 
 // Fills genus/family/taxon_order/taxon_class from a resolved match, but

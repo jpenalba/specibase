@@ -12,20 +12,23 @@ import {
 } from "@/components/ui/dialog";
 
 type SpeciesInfo = {
-  description: string | null;
-  descriptionSource: string | null;
+  usageKey: number | null;
   imageUrl: string | null;
   imageSource: string | null;
 };
 
-// A small "i" button next to SpeciesInput that looks up this species'
-// GBIF-sourced description and a representative photo, fetched lazily on
-// first open (not as the species is typed) and cached server-side
-// (species-info-store.ts) so reopening it, or another sample of the same
-// species, doesn't refetch it. GBIF's coverage is inconsistent — most
-// species have no description and/or no photo at all — so "nothing
-// found" is treated as a normal result, not an error: it just shows "No
-// description available" rather than leaving the dialog blank.
+// A small "i" button next to a species cell that looks up a
+// representative photo from GBIF, fetched lazily on first open (not as
+// the species is typed) and cached server-side (species-info-store.ts)
+// so reopening it, or another sample of the same species, doesn't
+// refetch it. No description here — GBIF's own species-description
+// endpoint has almost nothing for most species, so rather than show
+// "No description available" on nearly every single species, this just
+// links out to that species' own GBIF page instead, where one might
+// actually exist. GBIF's photo coverage is inconsistent too (most
+// species have none) and isn't guaranteed to actually depict the
+// organism (see fetchSpeciesImage's own comment on why) — both are
+// expected, normal outcomes here, not errors.
 export function SpeciesInfoDialog({ species }: { species: string }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -60,16 +63,18 @@ export function SpeciesInfoDialog({ species }: { species: string }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="italic">{species}</DialogTitle>
-          <DialogDescription>Description and photo from GBIF, where available.</DialogDescription>
+          <DialogDescription>Photo from GBIF, where available.</DialogDescription>
         </DialogHeader>
 
         {loading ? (
           <p className="text-sm text-muted-foreground">Loading...</p>
         ) : error ? (
           <p className="text-sm text-destructive">Couldn&apos;t reach GBIF.</p>
+        ) : !info?.usageKey ? (
+          <p className="text-sm text-muted-foreground">No match found on GBIF.</p>
         ) : (
           <div className="flex flex-col gap-3">
-            {info?.imageUrl && (
+            {info.imageUrl ? (
               <div className="overflow-hidden rounded-md border border-border">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a
                     GBIF-hosted photo, not a local asset next/image can optimize */}
@@ -78,17 +83,17 @@ export function SpeciesInfoDialog({ species }: { species: string }) {
                   <p className="bg-muted px-2 py-1 text-xs text-muted-foreground">{info.imageSource}</p>
                 )}
               </div>
-            )}
-            {info?.description ? (
-              <div>
-                <p className="text-sm whitespace-pre-line">{info.description}</p>
-                {info.descriptionSource && (
-                  <p className="mt-2 text-xs text-muted-foreground">Source: {info.descriptionSource}</p>
-                )}
-              </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No description available.</p>
+              <p className="text-sm text-muted-foreground">No photo available.</p>
             )}
+            <a
+              href={`https://www.gbif.org/species/${info.usageKey}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-primary underline"
+            >
+              View on GBIF
+            </a>
           </div>
         )}
       </DialogContent>
