@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 import { NavBar } from "@/components/nav-bar";
+import { SideNav } from "@/components/side-nav";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { getCurrentUser } from "@/lib/current-user";
 
@@ -39,8 +40,16 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <NavBar user={user} />
-        {children}
+        {/* Reserves SideNav's own width (w-56) on this column so its fixed
+            position never covers the top bar or page content — only
+            rendered for a signed-in user, same as SideNav's links
+            themselves would otherwise bounce a signed-out visitor to
+            /login anyway. */}
+        <div className={user ? "mr-56 flex min-h-full flex-1 flex-col" : "flex min-h-full flex-1 flex-col"}>
+          <NavBar user={user} />
+          {children}
+        </div>
+        {user && <SideNav />}
       </body>
     </html>
   );
