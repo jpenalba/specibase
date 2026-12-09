@@ -21,6 +21,7 @@ import { CollectionMembersDialog } from "@/components/collections/collection-mem
 import { SampleMap } from "@/components/database/sample-map";
 import { AddSampleDialog } from "@/components/samples/add-sample-dialog";
 import { ImportDialog } from "@/components/samples/import-dialog";
+import { SpeciesInfoDialog } from "@/components/samples/species-info-dialog";
 import { StagingTable, StagedSample } from "@/components/samples/staging-table";
 import { TemplateDialog } from "@/components/samples/template-dialog";
 import { FieldPickerButton } from "@/components/samples/field-picker";
@@ -380,10 +381,18 @@ export default function CollectionSamplesPage() {
                     >
                       {columns.map((col) => (
                         <TableCell key={col.key}>
-                          {sample[col.key] ? (
-                            String(sample[col.key])
-                          ) : (
+                          {!sample[col.key] ? (
                             <span className="text-muted-foreground">—</span>
+                          ) : col.key === "species" ? (
+                            <div
+                              className="flex items-center gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {String(sample[col.key])}
+                              <SpeciesInfoDialog species={String(sample[col.key])} />
+                            </div>
+                          ) : (
+                            String(sample[col.key])
                           )}
                         </TableCell>
                       ))}

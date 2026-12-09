@@ -19,6 +19,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { SampleEditDialog } from "@/components/samples/sample-edit-dialog";
+import { SpeciesInfoDialog } from "@/components/samples/species-info-dialog";
 import { cn } from "@/lib/utils";
 import {
   Table,
@@ -605,6 +606,19 @@ export function SampleTable({
                         return (
                           <TableCell key={col.key} className={cn("py-1", isHidden && "opacity-50")}>
                             <span className="text-muted-foreground">—</span>
+                          </TableCell>
+                        );
+                      }
+                      if (col.key === "species") {
+                        return (
+                          <TableCell key={col.key} className={cn("py-1", isHidden && "opacity-50")}>
+                            <div
+                              className="flex items-center gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {String(value)}
+                              <SpeciesInfoDialog species={String(value)} />
+                            </div>
                           </TableCell>
                         );
                       }
