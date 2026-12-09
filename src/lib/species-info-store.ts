@@ -1,5 +1,6 @@
 import { getSupabase } from "./supabase";
-import { matchGbifSpecies, fetchSpeciesImage } from "./gbif";
+import { matchGbifSpecies } from "./gbif";
+import { fetchINaturalistPhoto } from "./inaturalist";
 
 const TABLE = "species_info_cache";
 
@@ -7,6 +8,9 @@ export type SpeciesInfo = {
   // Null when matchGbifSpecies couldn't place the name at all — callers
   // use this to decide whether a "view on GBIF" link makes sense (there's
   // nothing to link to without it) versus showing "no GBIF match found".
+  // Still resolved via GBIF even though the photo itself now comes from
+  // iNaturalist (see fetchINaturalistPhoto) — GBIF is kept for taxonomy
+  // matching and its species-page link, just not for photos anymore.
   usageKey: number | null;
   imageUrl: string | null;
   imageSource: string | null;
@@ -33,14 +37,12 @@ function rowToInfo(row: CacheRow): SpeciesInfo {
   };
 }
 
-// Species photo (+ the GBIF usageKey needed to link to its species page),
-// shared across every account (see species_info_cache's own migration
-// comment) and cached indefinitely once fetched — including the "GBIF
-// had nothing" case, so a species with no photo (most of them) doesn't
-// get re-queried on every single view. Never throws its way out to the
-// caller: a failed GBIF call just means this particular lookup doesn't
-// get cached and the caller sees the same "nothing found" result as a
-// genuine miss.
+// Species photo (from iNaturalist) + the GBIF usageKey needed to link to
+// its species page, shared across every account (see species_info_cache's
+// own migration comment) and cached indefinitely once fetched — including
+// the "nothing found" case, so a species with no photo and/or no GBIF
+// match (most of them, for the photo at least) doesn't get re-queried on
+// every single view.
 export async function getSpeciesInfo(speciesName: string): Promise<SpeciesInfo> {
   const trimmed = speciesName.trim();
   if (!trimmed) return EMPTY_INFO;
@@ -57,23 +59,30 @@ export async function getSpeciesInfo(speciesName: string): Promise<SpeciesInfo> 
 }
 
 async function fetchAndCache(speciesName: string): Promise<SpeciesInfo> {
-  let info: SpeciesInfo = EMPTY_INFO;
-  try {
-    const match = await matchGbifSpecies(speciesName);
-    if (match) {
-      const image = await fetchSpeciesImage(match.usageKey).catch(() => null);
-      info = {
-        usageKey: match.usageKey,
-        imageUrl: image?.url ?? null,
-        imageSource: image?.source ?? null,
-      };
-    }
-  } catch {
-    // GBIF unreachable or the name didn't match — cache nothing at all
-    // (not even the "not found" row) so a later retry can succeed once
-    // GBIF's reachable again, rather than being stuck on a cached blank.
+  const [matchResult, photoResult] = await Promise.allSettled([
+    matchGbifSpecies(speciesName),
+    fetchINaturalistPhoto(speciesName),
+  ]);
+
+  // Only skip caching when *both* calls failed outright (network down,
+  // a service erroring) — as opposed to either one succeeding with a
+  // genuine "nothing found" null. A full outage shouldn't get
+  // permanently remembered as "no match, no photo", which would block a
+  // later retry once things are back up; one real answer from either
+  // source is enough to treat this as a real, cacheable result, even if
+  // the other side happened to fail at the same moment.
+  if (matchResult.status === "rejected" && photoResult.status === "rejected") {
     return EMPTY_INFO;
   }
+
+  const match = matchResult.status === "fulfilled" ? matchResult.value : null;
+  const photo = photoResult.status === "fulfilled" ? photoResult.value : null;
+
+  const info: SpeciesInfo = {
+    usageKey: match?.usageKey ?? null,
+    imageUrl: photo?.url ?? null,
+    imageSource: photo?.source ?? null,
+  };
 
   const { error } = await getSupabase().from(TABLE).upsert(
     {

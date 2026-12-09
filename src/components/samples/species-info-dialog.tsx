@@ -18,17 +18,17 @@ type SpeciesInfo = {
 };
 
 // A small "i" button next to a species cell that looks up a
-// representative photo from GBIF, fetched lazily on first open (not as
-// the species is typed) and cached server-side (species-info-store.ts)
-// so reopening it, or another sample of the same species, doesn't
-// refetch it. No description here — GBIF's own species-description
-// endpoint has almost nothing for most species, so rather than show
-// "No description available" on nearly every single species, this just
-// links out to that species' own GBIF page instead, where one might
-// actually exist. GBIF's photo coverage is inconsistent too (most
-// species have none) and isn't guaranteed to actually depict the
-// organism (see fetchSpeciesImage's own comment on why) — both are
-// expected, normal outcomes here, not errors.
+// representative photo from iNaturalist (see fetchINaturalistPhoto in
+// inaturalist.ts), fetched lazily on first open (not as the species is
+// typed) and cached server-side (species-info-store.ts) so reopening
+// it, or another sample of the same species, doesn't refetch it. No
+// description here — GBIF's own species-description endpoint has almost
+// nothing for most species, so rather than show "No description
+// available" on nearly every single species, this just links out to
+// that species' own GBIF page instead (GBIF is still used for taxonomy
+// matching), where one might actually exist. iNaturalist's photo
+// coverage is also inconsistent (plenty of species have none) — that's
+// an expected, normal outcome here, not an error.
 export function SpeciesInfoDialog({ species }: { species: string }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -63,21 +63,19 @@ export function SpeciesInfoDialog({ species }: { species: string }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="italic">{species}</DialogTitle>
-          <DialogDescription>Photo from GBIF, where available.</DialogDescription>
+          <DialogDescription>Photo from iNaturalist, where available.</DialogDescription>
         </DialogHeader>
 
         {loading ? (
           <p className="text-sm text-muted-foreground">Loading...</p>
         ) : error ? (
-          <p className="text-sm text-destructive">Couldn&apos;t reach GBIF.</p>
-        ) : !info?.usageKey ? (
-          <p className="text-sm text-muted-foreground">No match found on GBIF.</p>
+          <p className="text-sm text-destructive">Couldn&apos;t load species info.</p>
         ) : (
           <div className="flex flex-col gap-3">
-            {info.imageUrl ? (
+            {info?.imageUrl ? (
               <div className="overflow-hidden rounded-md border border-border">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a
-                    GBIF-hosted photo, not a local asset next/image can optimize */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- an
+                    iNaturalist-hosted photo, not a local asset next/image can optimize */}
                 <img src={info.imageUrl} alt={species} className="max-h-64 w-full object-cover" />
                 {info.imageSource && (
                   <p className="bg-muted px-2 py-1 text-xs text-muted-foreground">{info.imageSource}</p>
@@ -86,14 +84,18 @@ export function SpeciesInfoDialog({ species }: { species: string }) {
             ) : (
               <p className="text-sm text-muted-foreground">No photo available.</p>
             )}
-            <a
-              href={`https://www.gbif.org/species/${info.usageKey}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-primary underline"
-            >
-              View on GBIF
-            </a>
+            {info?.usageKey ? (
+              <a
+                href={`https://www.gbif.org/species/${info.usageKey}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-primary underline"
+              >
+                View on GBIF
+              </a>
+            ) : (
+              <p className="text-sm text-muted-foreground">No match found on GBIF.</p>
+            )}
           </div>
         )}
       </DialogContent>
