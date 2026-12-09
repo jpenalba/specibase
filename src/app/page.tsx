@@ -65,7 +65,7 @@ export default function Home() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-16 p-6 sm:p-10">
       <div className="flex flex-col items-center gap-5 pt-8 text-center sm:pt-16">
-        <Logo width={68} height={72} />
+        <Logo width={136} height={144} />
         <div className="flex flex-col gap-3">
           <h1 className="text-3xl font-semibold sm:text-4xl">Specibase</h1>
           <p className="mx-auto max-w-xl text-balance text-muted-foreground">
