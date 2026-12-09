@@ -103,13 +103,14 @@ export function WorkflowSection({
   // Manage samples / Edit steps / Manage columns are editing actions, not
   // everyday ones — collapsed behind this toggle so the grid's toolbar
   // stays out of the way until the user actually wants to change setup.
-  // It also locks the Simple grid itself: ticking a step or typing into a
-  // custom column only works in edit mode, and those changes are held
-  // locally (tracked in the dirty-key sets below) rather than saved as
-  // they happen — an explicit Save flushes them, Cancel discards them by
-  // re-fetching the last-saved state.
+  // It also locks typing into a custom column or the Detailed view's
+  // columns, which are held locally (tracked in the dirty-key sets below)
+  // rather than saved as they happen — an explicit Save flushes them,
+  // Cancel discards them by re-fetching the last-saved state. The status
+  // dots are the one exception: ticking progress is an everyday action,
+  // so it works regardless of edit mode and saves immediately (see
+  // handleCommitEntries) rather than waiting on Save/Cancel.
   const [editMode, setEditMode] = useState(false);
-  const [dirtyEntryKeys, setDirtyEntryKeys] = useState<Set<string>>(new Set());
   const [dirtyValueKeys, setDirtyValueKeys] = useState<Set<string>>(new Set());
   const [dirtyDetailValueKeys, setDirtyDetailValueKeys] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -169,10 +170,15 @@ export function WorkflowSection({
     return counts;
   }, [entries]);
 
-  // Held locally until Save — see the editMode comment above. The grid
-  // still updates immediately so ticking feels instant; only the network
-  // call is deferred.
-  function handleGridCommit(cells: { step_id: string; sample_id: string; status: EntryStatus }[]) {
+  // Saved immediately, not held for Save/Cancel — see the editMode
+  // comment above. The grid updates optimistically so ticking feels
+  // instant; on a failed save, the change is rolled back by re-fetching
+  // the last-saved state (same recovery handleDuplicateRow/handleDeleteRow
+  // use below).
+  async function handleCommitEntries(
+    cells: { step_id: string; sample_id: string; status: EntryStatus }[]
+  ) {
+    if (cells.length === 0) return;
     setEntries((prev) => {
       let next = prev;
       for (const cell of cells) {
@@ -180,16 +186,25 @@ export function WorkflowSection({
       }
       return next;
     });
-    setDirtyEntryKeys((prev) => {
-      const next = new Set(prev);
-      for (const cell of cells) next.add(`${cell.step_id}:${cell.sample_id}`);
-      return next;
-    });
+    try {
+      const res = await fetch(`${apiBase}/${workflowId}/entries`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entries: cells.map(({ step_id, sample_id, status }) => ({ step_id, sample_id, status })),
+        }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setError("Couldn't save that change — try again.");
+      load();
+    }
   }
 
-  // Also held locally until Save, for the same reason as handleGridCommit —
-  // and still batched into one dirty-key update per call so a fill-handle
-  // drag across many rows doesn't thrash state one row at a time.
+  // Unlike the status dots (handleCommitEntries), custom columns are still
+  // held locally until Save — see the editMode comment above — and
+  // batched into one dirty-key update per call so a fill-handle drag
+  // across many rows doesn't thrash state one row at a time.
   function handleSaveCustomValues(columnId: string, edits: { sampleId: string; value: string }[]) {
     if (edits.length === 0) return;
     setCustomValues((prev) => {
@@ -313,9 +328,6 @@ export function WorkflowSection({
     setSaving(true);
     setError(null);
     try {
-      const entryPatches = entries
-        .filter((e) => dirtyEntryKeys.has(`${e.step_id}:${e.sample_id}`))
-        .map((e) => ({ step_id: e.step_id, sample_id: e.sample_id, status: e.status }));
       const valuePatches = customValues
         .filter((v) => dirtyValueKeys.has(`${v.column_id}:${v.sample_id}`))
         .map((v) => ({ column_id: v.column_id, sample_id: v.sample_id, value: v.value }));
@@ -324,15 +336,6 @@ export function WorkflowSection({
         .map((v) => ({ column_id: v.column_id, row_id: v.row_id, value: v.value }));
 
       const requests: Promise<Response>[] = [];
-      if (entryPatches.length > 0) {
-        requests.push(
-          fetch(`${apiBase}/${workflowId}/entries`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ entries: entryPatches }),
-          })
-        );
-      }
       if (valuePatches.length > 0) {
         requests.push(
           fetch(`${apiBase}/${workflowId}/custom-values`, {
@@ -357,7 +360,6 @@ export function WorkflowSection({
         setError("Couldn't save one or more changes — try again.");
         return;
       }
-      setDirtyEntryKeys(new Set());
       setDirtyValueKeys(new Set());
       setDirtyDetailValueKeys(new Set());
       setEditMode(false);
@@ -379,7 +381,6 @@ export function WorkflowSection({
   }
 
   function handleCancelEdits() {
-    setDirtyEntryKeys(new Set());
     setDirtyValueKeys(new Set());
     setDirtyDetailValueKeys(new Set());
     setEditMode(false);
@@ -554,7 +555,7 @@ export function WorkflowSection({
           customColumns={customColumns}
           customValues={customValues}
           editable={editMode}
-          onCommit={handleGridCommit}
+          onCommit={handleCommitEntries}
           onSaveCustomValues={handleSaveCustomValues}
         />
       ) : (
