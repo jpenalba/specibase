@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Pencil, ListChecks, DatabaseZap } from "lucide-react";
+import { Pencil, DatabaseZap } from "lucide-react";
 import { Collection } from "@/lib/collections-store";
 import { COLLECTION_TYPE_LABELS } from "@/lib/collection-types";
 import { parseCollaborators } from "@/lib/collaborators";
@@ -80,7 +80,11 @@ export function CollectionCard({
         <CollectionIcon />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate font-semibold">{collection.name}</h3>
+            <h3 className="truncate font-semibold">
+              <Link href={`/collections/${collection.id}/samples`} className="hover:underline">
+                {collection.name}
+              </Link>
+            </h3>
             <span className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">
               {COLLECTION_TYPE_LABELS[collection.collection_type]}
             </span>
@@ -131,24 +135,16 @@ export function CollectionCard({
           <p className="text-xs text-muted-foreground">
             {sampleCount} sample{sampleCount === 1 ? "" : "s"}
           </p>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleImport}
-              disabled={importing || sampleCount === 0}
-              title="Copy this collection's samples into the main database"
-            >
-              <DatabaseZap className="size-4" />
-              {importing ? "Adding..." : "Add to main database"}
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/collections/${collection.id}/samples`}>
-                <ListChecks className="size-4" />
-                Sample list
-              </Link>
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleImport}
+            disabled={importing || sampleCount === 0}
+            title="Copy this collection's samples into the main database"
+          >
+            <DatabaseZap className="size-4" />
+            {importing ? "Adding..." : "Add to main database"}
+          </Button>
         </div>
       </CardFooter>
     </Card>

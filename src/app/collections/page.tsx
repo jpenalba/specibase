@@ -47,7 +47,7 @@ export default function CollectionsPage() {
             the main database.
           </p>
         </div>
-        <CollectionDialog onSaved={load} trigger={<Button>Add collection</Button>} />
+        <CollectionDialog onSaved={load} trigger={<Button>Create new collection</Button>} />
       </div>
 
       {error && (
