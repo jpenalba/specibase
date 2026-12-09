@@ -61,7 +61,7 @@ export default function ProjectsPage() {
             running notebook, all in one place.
           </p>
         </div>
-        <ProjectDialog onSaved={load} trigger={<Button>Add project</Button>} />
+        <ProjectDialog onSaved={load} trigger={<Button>Create new project</Button>} />
       </div>
 
       {error && (

@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { Pencil, FolderOpen } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { Project } from "@/lib/projects-store";
 import { ProjectMemberWithProfile } from "@/lib/project-members-store";
 import { formatDateDisplay } from "@/lib/date-format";
 import { FocalGroupIcon } from "./focal-group-icon";
 import { ProjectStatusBadge } from "./project-status-badge";
 import { ProjectDialog } from "./project-dialog";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card";
 
 function Field({ label, value }: { label: string; value: string | null }) {
@@ -51,7 +50,11 @@ export function ProjectCard({
             the one place this icon is the card's primary visual anchor. */}
         <FocalGroupIcon focalGroup={project.focal_group} logo={project.logo} size={72} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold">{project.name}</h3>
+          <h3 className="truncate font-semibold">
+            <Link href={`/projects/${project.id}`} className="hover:underline">
+              {project.name}
+            </Link>
+          </h3>
           {project.description && (
             <p className="text-sm text-muted-foreground">{project.description}</p>
           )}
@@ -96,16 +99,10 @@ export function ProjectCard({
           )}
         </dl>
       </CardContent>
-      <CardFooter className="justify-between">
+      <CardFooter>
         <p className="text-xs text-muted-foreground">
           {sampleIds.length} sample{sampleIds.length === 1 ? "" : "s"}
         </p>
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/projects/${project.id}`}>
-            <FolderOpen className="size-4" />
-            Open project
-          </Link>
-        </Button>
       </CardFooter>
     </Card>
   );
