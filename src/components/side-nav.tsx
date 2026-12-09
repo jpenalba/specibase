@@ -3,7 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Database, FolderKanban, Archive, ClipboardList, History, Users, UserPlus } from "lucide-react";
+import {
+  Database,
+  FolderKanban,
+  Archive,
+  ClipboardList,
+  History,
+  Users,
+  UserPlus,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
 import { InviteUserDialog } from "@/components/account/invite-user-dialog";
@@ -24,8 +34,9 @@ const ITEM_CLASS =
 const ACTIVE_ITEM_CLASS = "bg-accent font-medium text-accent-foreground";
 
 // The app's main section nav — a fixed, full-height rail on the left
-// (see layout.tsx, which reserves this same width on the main content
-// column so nothing renders underneath it) rather than the old
+// (see app-shell.tsx, which reserves this same width on the main content
+// column so nothing renders underneath it, and owns the collapsed state
+// this component and that reserved width both need) rather than the old
 // top-of-page link row, so it stays in place while a page's own content
 // scrolls. Also absorbs the logo/"Specibase" branding that used to live
 // in the top bar (nav-bar.tsx) — that bar now only holds the account
@@ -33,23 +44,44 @@ const ACTIVE_ITEM_CLASS = "bg-accent font-medium text-accent-foreground";
 // Specibase live at this rail's bottom, moved out of the account
 // dropdown (see account-menu.tsx) since they're account-wide actions,
 // same category as everything above them, not profile/settings actions.
-export function SideNav() {
+export function SideNav({
+  collapsed,
+  onToggleCollapsed,
+}: {
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+}) {
   const pathname = usePathname();
   const [inviteOpen, setInviteOpen] = useState(false);
 
   return (
     <>
-      <nav className="fixed inset-y-0 left-0 z-30 flex w-56 flex-col border-r border-border bg-card">
-        <Link href="/" className="flex items-center gap-2 border-b border-border p-4">
-          <Logo width={41} height={44} />
-          <span className="text-xl font-semibold">Specibase</span>
+      <nav
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 flex flex-col bg-sidebar transition-[width] duration-150",
+          collapsed ? "w-16" : "w-56"
+        )}
+      >
+        <Link href="/" className="flex items-center gap-2 p-4">
+          <Logo width={collapsed ? 28 : 41} height={collapsed ? 30 : 44} />
+          {!collapsed && <span className="truncate text-xl font-semibold">Specibase</span>}
         </Link>
-        {/* Same px-3 as the link list below, so "Menu" lines up with the
-            icon column (Projects, Collaborators, etc.) under it. */}
-        <span className="px-3 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          Menu
-        </span>
-        <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          className={cn(ITEM_CLASS, "mx-3 mb-2")}
+          aria-label={collapsed ? "Expand menu" : "Collapse menu"}
+          title={collapsed ? "Expand menu" : "Collapse menu"}
+        >
+          {collapsed ? <PanelLeftOpen className="size-4 shrink-0" /> : <PanelLeftClose className="size-4 shrink-0" />}
+          {!collapsed && "Collapse"}
+        </button>
+        {!collapsed && (
+          <span className="px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Menu
+          </span>
+        )}
+        <div className="flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden p-3">
           {LINKS.map(({ href, label, icon: Icon }) => {
             // Exact match everywhere except Projects, where a nested route
             // (a specific project's own tabs) should still show it active —
@@ -57,24 +89,35 @@ export function SideNav() {
             const active =
               href === "/projects" ? pathname === href || pathname.startsWith(`${href}/`) : pathname === href;
             return (
-              <Link key={href} href={href} className={cn(ITEM_CLASS, active && ACTIVE_ITEM_CLASS)}>
-                <Icon className="size-4" />
-                {label}
+              <Link
+                key={href}
+                href={href}
+                className={cn(ITEM_CLASS, active && ACTIVE_ITEM_CLASS)}
+                title={collapsed ? label : undefined}
+              >
+                <Icon className="size-4 shrink-0" />
+                {!collapsed && label}
               </Link>
             );
           })}
         </div>
-        <div className="flex flex-col gap-1 border-t border-border p-3">
+        <div className="flex flex-col gap-1 p-3">
           <Link
             href="/collaborators"
             className={cn(ITEM_CLASS, pathname === "/collaborators" && ACTIVE_ITEM_CLASS)}
+            title={collapsed ? "Collaborators" : undefined}
           >
-            <Users className="size-4" />
-            Collaborators
+            <Users className="size-4 shrink-0" />
+            {!collapsed && "Collaborators"}
           </Link>
-          <button type="button" onClick={() => setInviteOpen(true)} className={ITEM_CLASS}>
-            <UserPlus className="size-4" />
-            Invite other users
+          <button
+            type="button"
+            onClick={() => setInviteOpen(true)}
+            className={ITEM_CLASS}
+            title={collapsed ? "Invite other users" : undefined}
+          >
+            <UserPlus className="size-4 shrink-0" />
+            {!collapsed && "Invite other users"}
           </button>
         </div>
       </nav>

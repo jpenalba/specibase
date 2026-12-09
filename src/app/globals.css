@@ -12,6 +12,12 @@
   --foreground: #303735;
   --card: #f7f8f5;
   --card-foreground: #303735;
+  /* The side nav's own background — a touch darker than --background so
+     it reads as its own surface (dark mode already gets this for free
+     since --card differs from --background there; light mode's --card
+     is identical to --background, so this is its own token rather than
+     reusing --card here too). */
+  --sidebar: #e7ebe4;
   --border: #e7ebe4;
   --input: #e7ebe4;
   --ring: #899c87;
@@ -41,6 +47,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-sidebar: var(--sidebar);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -76,6 +83,9 @@
        rather than blending into the page. */
     --card: #33483f;
     --card-foreground: #e7ebe4;
+    /* Same as --card here (unlike light mode, where --card equals
+       --background and the side nav needs its own distinct token). */
+    --sidebar: #33483f;
     /* Blend of --card and --ring (mostly --card) — a subtle edge, same
        magnitude as --background/--card's own difference. */
     --border: #40554a;
@@ -105,6 +115,7 @@
   --foreground: #e7ebe4;
   --card: #33483f;
   --card-foreground: #e7ebe4;
+  --sidebar: #33483f;
   --border: #40554a;
   --input: #40554a;
   --ring: #899c87;
