@@ -7,32 +7,32 @@ import { countSamples } from "@/lib/samples-store";
 import { listCollections } from "@/lib/collections-store";
 import { listProtocols } from "@/lib/protocols-store";
 
-function plural(count: number, singular: string, pluralForm: string): string {
-  return count === 1 ? singular : pluralForm;
-}
-
 const CAPABILITIES = [
   {
     href: "/projects",
     icon: FolderKanban,
+    label: "Active Projects",
     description:
       "Main functionality of Specibase — create projects, add samples, and manage workflows from start to finish. Compile relevant information, write notes, link protocols and share projects with collaborators to take advantage of the full capability.",
   },
   {
     href: "/database",
     icon: Database,
+    label: "Samples in Database",
     description:
       "Contains the samples across all projects and collections. The main database can be searched, filtered, and mapped with markers being styled by any field. Additional feature of being able to overlap a heatmap of GBIF occurrence data for any species.",
   },
   {
     href: "/collections",
     icon: Archive,
+    label: "Collections",
     description:
       "Track field, museum or collaborator sample sets that may be relevant to research but does not necessarily belong to a particular project.",
   },
   {
     href: "/protocols",
     icon: ClipboardList,
+    label: "Protocols",
     description:
       "Keep field, lab, and bioinformatic protocols in one place either as an uploaded PDF or build directly in Specibase and link protocols to specific projects.",
   },
@@ -85,12 +85,7 @@ export default async function Home() {
   const collectionCount = collections.length;
   const protocolCount = protocols.length;
 
-  const titles = [
-    `${activeProjectCount} active ${plural(activeProjectCount, "Project", "Projects")}`,
-    `${sampleCount} ${plural(sampleCount, "sample", "samples")} in the database`,
-    `${collectionCount} ${plural(collectionCount, "Collection", "Collections")}`,
-    `${protocolCount} ${plural(protocolCount, "Protocol", "Protocols")}`,
-  ];
+  const counts = [activeProjectCount, sampleCount, collectionCount, protocolCount];
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-16 p-6 sm:p-10">
@@ -109,14 +104,19 @@ export default async function Home() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {CAPABILITIES.map(({ href, icon: Icon, description }, i) => (
+        {CAPABILITIES.map(({ href, icon: Icon, label, description }, i) => (
           <Link
             key={href}
             href={href}
             className="flex flex-col gap-2 rounded-lg border border-border p-5 transition-colors hover:bg-accent"
           >
-            <Icon className="size-5 text-muted-foreground" />
-            <h2 className="font-medium">{titles[i]}</h2>
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              {label}
+            </span>
+            <div className="flex items-center gap-2">
+              <Icon className="size-5 text-muted-foreground" />
+              <span className="text-3xl font-bold">{counts[i]}</span>
+            </div>
             <p className="text-sm text-muted-foreground">{description}</p>
           </Link>
         ))}
