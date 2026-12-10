@@ -243,13 +243,13 @@ export default function CollectionSamplesPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl p-6 text-sm text-muted-foreground sm:p-10">Loading...</div>
+      <div className="mx-auto w-full max-w-6xl p-6 text-sm text-muted-foreground sm:p-10">Loading...</div>
     );
   }
 
   if (error || !collection) {
     return (
-      <div className="mx-auto max-w-6xl p-6 sm:p-10">
+      <div className="mx-auto w-full max-w-6xl p-6 sm:p-10">
         <Link
           href="/collections"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline"
@@ -264,7 +264,7 @@ export default function CollectionSamplesPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
+    <div className="mx-auto w-full max-w-6xl flex flex-col gap-6 p-6 sm:p-10">
       <Link
         href="/collections"
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:underline"

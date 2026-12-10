@@ -88,7 +88,7 @@ export default async function Home() {
   const counts = [activeProjectCount, sampleCount, collectionCount, protocolCount];
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-16 p-6 sm:p-10">
+    <div className="mx-auto w-full max-w-4xl flex flex-col gap-16 p-6 sm:p-10">
       <div className="flex flex-col items-center gap-5 pt-8 text-center sm:pt-16">
         <Logo width={136} height={144} />
         <div className="flex flex-col gap-3">
