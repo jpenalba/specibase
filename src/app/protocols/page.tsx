@@ -1,13 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Protocol } from "@/lib/protocols-store";
+import { PROTOCOL_TYPE_LABELS } from "@/lib/protocol-types";
 import { ProtocolDialog } from "@/components/protocols/protocol-dialog";
 import { ProtocolRow } from "@/components/protocols/protocol-row";
 import { Button } from "@/components/ui/button";
 
+type SortKey = "date_added" | "protocol_type";
+
+const SORT_LABELS: Record<SortKey, string> = {
+  date_added: "Date added",
+  protocol_type: "Type",
+};
+
+// Both fields are always set (date_added defaults on creation,
+// protocol_type is required), unlike Projects/Collections' own
+// compareBy — so there's no "missing field sinks to the end" case here.
+function compareBy(key: SortKey, a: Protocol, b: Protocol): number {
+  const av = key === "date_added" ? a.date_added : PROTOCOL_TYPE_LABELS[a.protocol_type];
+  const bv = key === "date_added" ? b.date_added : PROTOCOL_TYPE_LABELS[b.protocol_type];
+  return av.localeCompare(bv, undefined, { sensitivity: "base", numeric: true });
+}
+
 export default function ProtocolsPage() {
   const [protocols, setProtocols] = useState<Protocol[]>([]);
+  const [sortKey, setSortKey] = useState<SortKey>("date_added");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +55,11 @@ export default function ProtocolsPage() {
     setProtocols((prev) => prev.filter((p) => p.id !== id));
   }
 
+  const sortedProtocols = useMemo(
+    () => [...protocols].sort((a, b) => compareBy(sortKey, a, b)),
+    [protocols, sortKey]
+  );
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 p-6 sm:p-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -58,6 +81,24 @@ export default function ProtocolsPage() {
         </div>
       )}
 
+      {!loading && protocols.length > 0 && (
+        <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
+          <label htmlFor="protocol-sort">Sort by</label>
+          <select
+            id="protocol-sort"
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as SortKey)}
+            className="h-8 rounded-md border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+              <option key={key} value={key}>
+                {SORT_LABELS[key]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
       ) : protocols.length === 0 ? (
@@ -66,7 +107,7 @@ export default function ProtocolsPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {protocols.map((protocol) => (
+          {sortedProtocols.map((protocol) => (
             <ProtocolRow
               key={protocol.id}
               protocol={protocol}

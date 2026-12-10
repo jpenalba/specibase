@@ -1,13 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Collection, CollectionSampleRef } from "@/lib/collections-store";
 import { CollectionDialog } from "@/components/collections/collection-dialog";
 import { CollectionCard } from "@/components/collections/collection-card";
 import { Button } from "@/components/ui/button";
 
+type SortKey = "date_added" | "focal_group";
+
+const SORT_LABELS: Record<SortKey, string> = {
+  date_added: "Date added",
+  focal_group: "Focal species/group",
+};
+
+// Collections missing the sorted-on field always sink to the end rather
+// than clumping at the top — same reasoning as the Projects list's own
+// compareBy (src/app/projects/page.tsx).
+function compareBy(key: SortKey, a: Collection, b: Collection): number {
+  const av = (key === "date_added" ? a.date_added : a.focal_group)?.trim() || null;
+  const bv = (key === "date_added" ? b.date_added : b.focal_group)?.trim() || null;
+  if (!av && !bv) return 0;
+  if (!av) return 1;
+  if (!bv) return -1;
+  return av.localeCompare(bv, undefined, { sensitivity: "base", numeric: true });
+}
+
 export default function CollectionsPage() {
   const [collections, setCollections] = useState<Collection[]>([]);
+  const [sortKey, setSortKey] = useState<SortKey>("date_added");
   const [sampleRefs, setSampleRefs] = useState<CollectionSampleRef[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +55,11 @@ export default function CollectionsPage() {
     load();
   }, [load]);
 
+  const sortedCollections = useMemo(
+    () => [...collections].sort((a, b) => compareBy(sortKey, a, b)),
+    [collections, sortKey]
+  );
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -58,6 +83,24 @@ export default function CollectionsPage() {
         </div>
       )}
 
+      {!loading && collections.length > 0 && (
+        <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
+          <label htmlFor="collection-sort">Sort by</label>
+          <select
+            id="collection-sort"
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as SortKey)}
+            className="h-8 rounded-md border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+              <option key={key} value={key}>
+                {SORT_LABELS[key]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
       ) : collections.length === 0 ? (
@@ -65,8 +108,8 @@ export default function CollectionsPage() {
           No collections yet. Add one to get started.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {collections.map((collection) => {
+        <div className="flex flex-col gap-3">
+          {sortedCollections.map((collection) => {
             const sampleCount = sampleRefs.filter(
               (r) => r.collection_id === collection.id
             ).length;

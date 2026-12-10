@@ -10,14 +10,14 @@ import { formatDateDisplay } from "@/lib/date-format";
 import { CollectionIcon } from "./collection-icon";
 import { CollectionDialog } from "./collection-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 
 function Field({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{value}</dd>
+      <dd className="truncate text-sm">{value}</dd>
     </div>
   );
 }
@@ -75,45 +75,34 @@ export function CollectionCard({
   }
 
   return (
-    <Card>
-      <CardHeader className="flex-row items-start gap-3 space-y-0">
-        <CollectionIcon />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate font-semibold">
-              <Link href={`/collections/${collection.id}/samples`} className="hover:underline">
-                {collection.name}
-              </Link>
-            </h3>
-            <span className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">
-              {COLLECTION_TYPE_LABELS[collection.collection_type]}
-            </span>
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6">
+        <div className="flex min-w-0 shrink-0 items-center gap-3 lg:w-64">
+          <CollectionIcon />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="truncate font-semibold">
+                <Link href={`/collections/${collection.id}/samples`} className="hover:underline">
+                  {collection.name}
+                </Link>
+              </h3>
+              <span className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">
+                {COLLECTION_TYPE_LABELS[collection.collection_type]}
+              </span>
+            </div>
+            {collection.description && (
+              <p className="truncate text-sm text-muted-foreground" title={collection.description}>
+                {collection.description}
+              </p>
+            )}
           </div>
-          {collection.description && (
-            <p className="text-sm text-muted-foreground">{collection.description}</p>
-          )}
         </div>
-        <CollectionDialog
-          collection={collection}
-          onSaved={onSaved}
-          trigger={
-            <button
-              type="button"
-              className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              aria-label={`Edit ${collection.name}`}
-            >
-              <Pencil className="size-4" />
-            </button>
-          }
-        />
-      </CardHeader>
-      <CardContent>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
           <Field label="Date added" value={formatDateDisplay(collection.date_added)} />
           <Field label="Focal species/group" value={collection.focal_group} />
           <Field label="Collection location" value={collection.location} />
           {contacts.length > 0 && (
-            <div className="col-span-2">
+            <div className="col-span-2 min-w-0 sm:col-span-3">
               <dt className="text-xs font-medium text-muted-foreground">Relevant contact(s)</dt>
               <dd className="flex flex-wrap gap-1 pt-1">
                 {contacts.map((name) => (
@@ -128,25 +117,40 @@ export function CollectionCard({
             </div>
           )}
         </dl>
-      </CardContent>
-      <CardFooter className="flex-col items-stretch gap-2">
-        {importMessage && <p className="text-xs text-muted-foreground">{importMessage}</p>}
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">
-            {sampleCount} sample{sampleCount === 1 ? "" : "s"}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleImport}
-            disabled={importing || sampleCount === 0}
-            title="Copy this collection's samples into the main database"
-          >
-            <DatabaseZap className="size-4" />
-            {importing ? "Adding..." : "Add to main database"}
-          </Button>
+        <div className="flex shrink-0 flex-col items-end gap-2 self-end lg:self-center">
+          {importMessage && (
+            <p className="max-w-xs text-right text-xs text-muted-foreground">{importMessage}</p>
+          )}
+          <div className="flex items-center gap-2">
+            <p className="whitespace-nowrap text-xs text-muted-foreground">
+              {sampleCount} sample{sampleCount === 1 ? "" : "s"}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleImport}
+              disabled={importing || sampleCount === 0}
+              title="Copy this collection's samples into the main database"
+            >
+              <DatabaseZap className="size-4" />
+              {importing ? "Adding..." : "Add to main database"}
+            </Button>
+            <CollectionDialog
+              collection={collection}
+              onSaved={onSaved}
+              trigger={
+                <button
+                  type="button"
+                  className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                  aria-label={`Edit ${collection.name}`}
+                >
+                  <Pencil className="size-4" />
+                </button>
+              }
+            />
+          </div>
         </div>
-      </CardFooter>
+      </div>
     </Card>
   );
 }
