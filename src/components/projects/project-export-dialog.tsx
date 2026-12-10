@@ -108,9 +108,8 @@ function drawLegend(
   for (const entry of legend) {
     const [r, g, b] = hexToRgb(entry.color);
     doc.setFillColor(r, g, b);
-    // A stroke around the swatch, not just a fill — a white or pale
-    // legend color would otherwise disappear into the page.
-    const [sr, sg, sb] = hexToRgb(strokeColorFor(entry.color));
+    // A white stroke around every swatch, same as the live marker.
+    const [sr, sg, sb] = hexToRgb(strokeColorFor());
     doc.setDrawColor(sr, sg, sb);
     doc.setLineWidth(0.5);
     const cx = margin + 4;

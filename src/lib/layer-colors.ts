@@ -78,14 +78,10 @@ export function hexToRgb(hex: string): [number, number, number] {
     : [0, 0, 0];
 }
 
-// A marker's outline needs to read against its own fill, not just the
-// basemap underneath — a fixed white ring (this app's old default) makes a
-// white or pale-yellow marker vanish into its own border. Picks whichever
-// of black/white gives more contrast against the fill's perceived
-// brightness, so every color in the palette — including white and light
-// grey — stays visible with a ring around it.
-export function strokeColorFor(hex: string): string {
-  const [r, g, b] = hexToRgb(hex);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.6 ? "#000000" : "#ffffff";
+// Every marker's outline, regardless of fill color — kept as its own
+// function (rather than inlining "#ffffff" at each call site) so the one
+// place a map marker's outline color is decided stays the single place to
+// change it again later.
+export function strokeColorFor(): string {
+  return "#ffffff";
 }

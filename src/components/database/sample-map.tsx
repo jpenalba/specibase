@@ -223,7 +223,7 @@ function displaySize(baseSize: number, highlighted: boolean): number {
 // different CSS trick per shape.
 function markerShapeSvg(shape: LayerShape, color: string, size: number, highlighted: boolean): string {
   const strokeWidth = highlighted ? 3 : 2;
-  const strokeColor = highlighted ? HIGHLIGHT_RING_COLOR : strokeColorFor(color);
+  const strokeColor = highlighted ? HIGHLIGHT_RING_COLOR : strokeColorFor();
   const padding = strokeWidth / 2 + 1;
   const half = size / 2;
   const shapeMarkup =
@@ -614,7 +614,7 @@ export const SampleMap = forwardRef<
       const padding = strokeWidth / 2 + dpr;
 
       ctx.fillStyle = color;
-      ctx.strokeStyle = isHighlighted ? HIGHLIGHT_RING_COLOR : strokeColorFor(color);
+      ctx.strokeStyle = isHighlighted ? HIGHLIGHT_RING_COLOR : strokeColorFor();
       ctx.lineWidth = strokeWidth;
       ctx.lineJoin = "round";
       ctx.beginPath();
@@ -720,9 +720,8 @@ export const SampleMap = forwardRef<
       function drawLegendLine(color: string, shape: LayerShape, text: string) {
         const [r, g, b] = hexToRgb(color);
         doc.setFillColor(r, g, b);
-        // A stroke around the swatch, not just a fill — a white or pale
-        // legend color would otherwise disappear into the page.
-        const [sr, sg, sb] = hexToRgb(strokeColorFor(color));
+        // A white stroke around every swatch, same as the live marker.
+        const [sr, sg, sb] = hexToRgb(strokeColorFor());
         doc.setDrawColor(sr, sg, sb);
         doc.setLineWidth(0.5);
         const cx = margin + 4;

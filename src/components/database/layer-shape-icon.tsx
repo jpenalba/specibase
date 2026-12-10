@@ -4,8 +4,8 @@ import { strokeColorFor } from "@/lib/layer-colors";
 // Shared between the layer panel's swatch/picker and the map's markers (via
 // shapePolygonPoints, which this and the live marker/PDF export all call),
 // so "what a shape looks like" is defined in exactly one place. A thin
-// contrast-aware outline (see strokeColorFor) keeps a white or pale swatch
-// from vanishing into the picker's own background.
+// white outline (see strokeColorFor) on every swatch, regardless of its
+// fill color.
 export function LayerShapeIcon({
   shape,
   color,
@@ -17,7 +17,7 @@ export function LayerShapeIcon({
 }) {
   const half = size / 2;
   const padding = 1;
-  const stroke = strokeColorFor(color);
+  const stroke = strokeColorFor();
 
   if (shape === "circle") {
     return (
