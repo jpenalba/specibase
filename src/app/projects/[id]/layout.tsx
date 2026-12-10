@@ -89,7 +89,7 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
 
   if (!loading && (error || !project)) {
     return (
-      <div className="mx-auto max-w-6xl p-6 sm:p-10">
+      <div className="mx-auto w-full max-w-6xl p-6 sm:p-10">
         <Link
           href="/projects"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline"

@@ -139,12 +139,12 @@ export default function ProjectInfoPage() {
   }
 
   if (loading) {
-    return <p className="mx-auto max-w-6xl text-sm text-muted-foreground">Loading...</p>;
+    return <p className="mx-auto w-full max-w-6xl text-sm text-muted-foreground">Loading...</p>;
   }
 
   if (error || !project) {
     return (
-      <div className="mx-auto max-w-6xl rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+      <div className="mx-auto w-full max-w-6xl rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
         {error ?? "Project not found."}
       </div>
     );
