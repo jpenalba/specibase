@@ -1,14 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Project, SampleProjectLink } from "@/lib/projects-store";
 import { ProjectMemberWithProfile } from "@/lib/project-members-store";
 import { ProjectDialog } from "@/components/projects/project-dialog";
 import { ProjectCard } from "@/components/projects/project-card";
 import { Button } from "@/components/ui/button";
 
+type SortKey = "start_date" | "focal_group";
+
+const SORT_LABELS: Record<SortKey, string> = {
+  start_date: "Start date",
+  focal_group: "Focal species/group",
+};
+
+// Projects missing the sorted-on field always sink to the end rather
+// than clumping at the top (empty string/date sorts first otherwise) —
+// an unset field isn't "earliest", it's just unknown.
+function compareBy(key: SortKey, a: Project, b: Project): number {
+  const av = (key === "start_date" ? a.start_date : a.focal_group)?.trim() || null;
+  const bv = (key === "start_date" ? b.start_date : b.focal_group)?.trim() || null;
+  if (!av && !bv) return 0;
+  if (!av) return 1;
+  if (!bv) return -1;
+  return av.localeCompare(bv, undefined, { sensitivity: "base", numeric: true });
+}
+
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [sortKey, setSortKey] = useState<SortKey>("start_date");
   const [links, setLinks] = useState<SampleProjectLink[]>([]);
   // Just the ids — used only to drop links to a sample that's since been
   // deleted (see below), not to render anything about the sample itself.
@@ -50,6 +70,11 @@ export default function ProjectsPage() {
     load();
   }, [load]);
 
+  const sortedProjects = useMemo(
+    () => [...projects].sort((a, b) => compareBy(sortKey, a, b)),
+    [projects, sortKey]
+  );
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -74,6 +99,24 @@ export default function ProjectsPage() {
         </div>
       )}
 
+      {!loading && projects.length > 0 && (
+        <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
+          <label htmlFor="project-sort">Sort by</label>
+          <select
+            id="project-sort"
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as SortKey)}
+            className="h-8 rounded-md border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+              <option key={key} value={key}>
+                {SORT_LABELS[key]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
       ) : projects.length === 0 ? (
@@ -81,8 +124,8 @@ export default function ProjectsPage() {
           No projects yet. Add one to get started.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {projects.map((project) => {
+        <div className="flex flex-col gap-3">
+          {sortedProjects.map((project) => {
             const sampleIds = links
               .filter((l) => l.project_id === project.id && liveSampleIds.has(l.sample_id))
               .map((l) => l.sample_id);
