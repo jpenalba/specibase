@@ -62,15 +62,13 @@ export default function ProtocolsPage() {
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 p-6 sm:p-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Protocols</h1>
-          <p className="text-sm text-muted-foreground">
-            Field, lab, bioinformatic, and other protocols — uploaded as a
-            ready-made PDF, or built directly in Specibase.
-          </p>
-        </div>
-        <ProtocolDialog onSaved={load} trigger={<Button>Add protocol</Button>} />
+      <div>
+        <h1 className="text-2xl font-semibold">Protocols</h1>
+        <p className="text-sm text-muted-foreground">
+          Field, lab, bioinformatic, and other protocols — uploaded as a
+          ready-made PDF, or built directly in Specibase.
+        </p>
+        <ProtocolDialog onSaved={load} trigger={<Button className="mt-4">Add protocol</Button>} />
       </div>
 
       {error && (
