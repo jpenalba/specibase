@@ -108,8 +108,9 @@ function drawLegend(
   for (const entry of legend) {
     const [r, g, b] = hexToRgb(entry.color);
     doc.setFillColor(r, g, b);
-    // A white stroke around every swatch, same as the live marker.
-    const [sr, sg, sb] = hexToRgb(strokeColorFor());
+    // Same outline rule as the live marker — white, or grey for a
+    // white swatch (see strokeColorFor).
+    const [sr, sg, sb] = hexToRgb(strokeColorFor(entry.color));
     doc.setDrawColor(sr, sg, sb);
     doc.setLineWidth(0.5);
     const cx = margin + 4;

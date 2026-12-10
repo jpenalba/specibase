@@ -1,40 +1,44 @@
 import { LayerShape, LAYER_SHAPES } from "./layer-shapes";
 
-// Fixed categorical order (never cycled/reassigned per-selection). The
-// first 8 are the validated core palette (`node
-// dataviz/scripts/validate_palette.js` — lightness band, chroma floor, and
-// CVD/normal-vision separation all clear on their own); "main database"
-// always takes slot 1, projects/collections/categories take slot 2+ in
-// listed order. The next 7 extend it for labs juggling more simultaneous
-// layers — same lightness/chroma/normal-vision checks still pass with
-// this ordering. Black/white/grey close it out — achromatic, so the
-// palette's own CVD/chroma checks don't apply to them (they're not
-// competing with any hue), but every marker also carries a pickable
-// *shape* (see layer-shapes.ts) regardless: two layers whose colors read
-// close under color-blindness, or share no hue to compare at all, still
-// don't collide once shape is different. Point layers on a map are an
-// all-pairs case (any two visible layers can sit side by side), which no
-// fixed palette clears past a handful of slots — color narrows it down,
-// shape disambiguates the rest.
+// Fixed categorical order (never cycled/reassigned per-selection). 18
+// chromatic colors — six hues (blue, green, gold, orange, red, purple),
+// each as a light/medium/dark triplet so a hue stays identifiable even
+// before shape comes into play — plus black/white/grey at the end;
+// "main database" always takes slot 1, projects/collections/categories
+// take slot 2+ in listed order. Black/white/grey are achromatic, so
+// they're not competing with any hue for distinctness, but every marker
+// also carries a pickable *shape* (see layer-shapes.ts) regardless: two
+// layers whose colors read close under color-blindness, or share no hue
+// to compare at all, still don't collide once shape is different. Point
+// layers on a map are an all-pairs case (any two visible layers can sit
+// side by side), which no fixed palette clears past a handful of slots —
+// color narrows it down, shape disambiguates the rest.
+const BLACK_HEX = "#000000";
+const WHITE_HEX = "#ffffff";
+const GREY_HEX = "#6b7280";
+
 const CATEGORICAL_HEX = [
-  "#2a78d6", // blue — main database
-  "#eb6834", // orange
-  "#1baf7a", // aqua
-  "#eda100", // yellow
-  "#e87ba4", // magenta
-  "#008300", // green
-  "#4a3aa7", // violet
-  "#e34948", // red
-  "#0d9488", // teal
-  "#6366f1", // indigo
-  "#db2777", // pink
-  "#65a30d", // lime
-  "#a21caf", // fuchsia
-  "#92400e", // brown
-  "#ca8a04", // gold
-  "#000000", // black
-  "#ffffff", // white
-  "#6b7280", // grey
+  "#69a9d6", // blue (light)
+  "#2878b8", // blue (medium)
+  "#174a78", // blue (dark)
+  "#75b98a", // green (light)
+  "#2e8b57", // green (medium)
+  "#185c38", // green (dark)
+  "#e2bd4b", // gold (light)
+  "#c99a00", // gold (medium)
+  "#8f6b00", // gold (dark)
+  "#e39a55", // orange (light)
+  "#c56a24", // orange (medium)
+  "#874316", // orange (dark)
+  "#e47772", // red (light)
+  "#c84343", // red (medium)
+  "#8f252b", // red (dark)
+  "#b08ad5", // purple (light)
+  "#8152b5", // purple (medium)
+  "#542d83", // purple (dark)
+  BLACK_HEX,
+  WHITE_HEX,
+  GREY_HEX,
 ];
 
 export const MAIN_DATABASE_COLOR = CATEGORICAL_HEX[0];
@@ -63,7 +67,7 @@ export function colorForCategoryIndex(index: number): string {
 // resolveCategoryStyles), so a marker-style field with more distinct
 // values than colors still reads as visually distinct (color, shape)
 // pairs. Combinations only start repeating past palette-length ×
-// shape-count categories (18 × 7 = 126 here).
+// shape-count categories (21 × 7 = 147 here).
 export function shapeForCategoryIndex(index: number): LayerShape {
   const shapeIndex = Math.floor(index / CATEGORICAL_HEX.length) % LAYER_SHAPES.length;
   return LAYER_SHAPES[shapeIndex];
@@ -78,10 +82,9 @@ export function hexToRgb(hex: string): [number, number, number] {
     : [0, 0, 0];
 }
 
-// Every marker's outline, regardless of fill color — kept as its own
-// function (rather than inlining "#ffffff" at each call site) so the one
-// place a map marker's outline color is decided stays the single place to
-// change it again later.
-export function strokeColorFor(): string {
-  return "#ffffff";
+// Every marker's outline is white, except the white marker itself: a
+// white ring around a white fill would be invisible, so that one gets
+// the palette's grey instead.
+export function strokeColorFor(hex: string): string {
+  return hex.toLowerCase() === WHITE_HEX ? GREY_HEX : WHITE_HEX;
 }
