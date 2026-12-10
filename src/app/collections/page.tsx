@@ -61,7 +61,7 @@ export default function CollectionsPage() {
   );
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 sm:p-10">
+    <div className="mx-auto w-full max-w-6xl flex flex-col gap-6 p-6 sm:p-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Collections</h1>
