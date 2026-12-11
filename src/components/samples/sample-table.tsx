@@ -105,7 +105,10 @@ export function SampleTable({
   extraRowAction?: { label: string; onSelect: (sample: SampleRecord) => void };
 }) {
   const columns = [...getVisibleColumns(visibleOptionalKeys), ...customColumns.map(customColumnToFieldDef)];
-  const [sort, setSort] = useState<SortState | null>(null);
+  // Sorted by Sample ID ascending by default, same as it'd read sorted by
+  // hand — clicking any column header (including this one again) still
+  // overrides it the usual way (see toggleSort).
+  const [sort, setSort] = useState<SortState | null>({ key: "primary_identifier", direction: "asc" });
   // Sample ID and species only for now — Genus/Family/Order will join
   // this once the schema has somewhere to put them.
   const [query, setQuery] = useState("");

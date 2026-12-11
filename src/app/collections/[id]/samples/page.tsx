@@ -15,7 +15,7 @@ import { useHiddenCustomColumns } from "@/lib/use-hidden-custom-columns";
 import { useCollectionCustomColumns } from "@/lib/use-collection-custom-columns";
 import { customColumnToFieldDef } from "@/lib/sample-custom-columns-store";
 import { CollectionRole } from "@/lib/collection-members-store";
-import { cn } from "@/lib/utils";
+import { cn, compareIdentifiers } from "@/lib/utils";
 import { CollectionIcon } from "@/components/collections/collection-icon";
 import { CollectionMembersDialog } from "@/components/collections/collection-members-dialog";
 import { SampleMap } from "@/components/database/sample-map";
@@ -241,6 +241,14 @@ export default function CollectionSamplesPage() {
   const visibleLayerIds = useMemo(() => new Set([collectionId]), [collectionId]);
   const mappableCount = samples.filter((s) => s.latitude != null && s.longitude != null).length;
 
+  // Sorted by Sample ID for the table below — `samples` itself stays in
+  // API order, since the map layer/counts above don't care about order
+  // and there's no reason to resort those too.
+  const sortedSamples = useMemo(
+    () => [...samples].sort((a, b) => compareIdentifiers(a.primary_identifier, b.primary_identifier)),
+    [samples]
+  );
+
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-6xl p-6 text-sm text-muted-foreground sm:p-10">Loading...</div>
@@ -370,7 +378,7 @@ export default function CollectionSamplesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {samples.map((sample) => (
+                  {sortedSamples.map((sample) => (
                     <TableRow
                       key={sample.id}
                       onClick={() => selectSample(sample.id)}
