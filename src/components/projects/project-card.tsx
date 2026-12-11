@@ -76,7 +76,11 @@ export function ProjectCard({
               />
             </h3>
             {project.description && (
-              <p className="text-sm text-muted-foreground">{project.description}</p>
+              // Bumped up from the mobile layout's base text-sm — on a
+              // narrow phone the icon+name row leaves this little width
+              // to wrap in, and at the same size as everything else it
+              // read as cramped. Unchanged at sm+ where there's more room.
+              <p className="text-base text-muted-foreground sm:text-sm">{project.description}</p>
             )}
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
               <Field
