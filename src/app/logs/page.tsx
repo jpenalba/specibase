@@ -37,6 +37,14 @@ export default function LogsPage() {
   const [savingToggle, setSavingToggle] = useState(false);
   const [undoingId, setUndoingId] = useState<string | null>(null);
   const [undoError, setUndoError] = useState<string | null>(null);
+  // Batch undo — a separate selection from the per-row Undo button, same
+  // idea as sample-table.tsx's own bulk-delete selection.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkUndoing, setBulkUndoing] = useState(false);
+
+  function undoable(entry: ActivityLogEntry): boolean {
+    return !entry.undone_at && !!entry.undo_data;
+  }
 
   // Not called with loading reset to true on every refetch (e.g. after an
   // undo) — only the very first load, which `loading`'s initial state
@@ -49,8 +57,19 @@ export default function LogsPage() {
           setError(data.errors.join(" "));
         } else {
           setError(null);
-          setEntries(data.entries ?? []);
+          const nextEntries: ActivityLogEntry[] = data.entries ?? [];
+          setEntries(nextEntries);
           setEnabled(data.enabled ?? true);
+          // Drop anything from the selection that's no longer undoable
+          // (already undone elsewhere, or gone) rather than leaving a
+          // stale id selected with nothing left to act on.
+          const stillUndoable = new Set(
+            nextEntries.filter(undoable).map((e) => e.id)
+          );
+          setSelectedIds((prev) => {
+            const next = new Set([...prev].filter((id) => stillUndoable.has(id)));
+            return next.size === prev.size ? prev : next;
+          });
         }
       })
       .catch(() => setError("Couldn't reach the server."))
@@ -79,21 +98,65 @@ export default function LogsPage() {
     }
   }
 
+  // Shared by the per-row Undo button and bulk undo below — just the raw
+  // request, so each caller can own its own loading/error UI around it.
+  async function requestUndo(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+      const res = await fetch(`/api/activity-log/${id}/undo`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.errors?.join(" ") ?? "Couldn't undo this." };
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Couldn't reach the server." };
+    }
+  }
+
   async function undo(entry: ActivityLogEntry) {
     setUndoingId(entry.id);
     setUndoError(null);
-    try {
-      const res = await fetch(`/api/activity-log/${entry.id}/undo`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) {
-        setUndoError(data.errors?.join(" ") ?? "Couldn't undo this.");
-        return;
-      }
+    const result = await requestUndo(entry.id);
+    if (!result.ok) {
+      setUndoError(result.error);
+    } else {
       load();
-    } catch {
-      setUndoError("Couldn't reach the server.");
-    } finally {
-      setUndoingId(null);
+    }
+    setUndoingId(null);
+  }
+
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  // Sequential rather than parallel — same reasoning as sample-table.tsx's
+  // handleBulkDelete: keeps the failure set precise (each request's own
+  // success/failure, not a race), and these are rare, deliberate actions
+  // rather than something that needs to be fast.
+  async function undoSelected() {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    setBulkUndoing(true);
+    setUndoError(null);
+    const failedIds = new Set<string>();
+    const errors = new Set<string>();
+    for (const id of ids) {
+      const result = await requestUndo(id);
+      if (!result.ok) {
+        failedIds.add(id);
+        errors.add(result.error);
+      }
+    }
+    setSelectedIds(failedIds);
+    setBulkUndoing(false);
+    load();
+    if (failedIds.size > 0) {
+      setUndoError(
+        `Couldn't undo ${failedIds.size} of ${ids.length} selected (${[...errors].join(" ")}). They're still selected — try again.`
+      );
     }
   }
 
@@ -154,6 +217,15 @@ export default function LogsPage() {
         </div>
       )}
 
+      {selectedIds.size > 0 && (
+        <div className="flex items-center justify-between rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
+          <span className="text-muted-foreground">{selectedIds.size} selected</span>
+          <Button variant="outline" size="sm" onClick={undoSelected} disabled={bulkUndoing}>
+            {bulkUndoing ? "Undoing..." : `Undo selected (${selectedIds.size})`}
+          </Button>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
       ) : groups.length === 0 ? (
@@ -174,11 +246,23 @@ export default function LogsPage() {
                       i > 0 && "border-t border-border"
                     )}
                   >
-                    <span className={cn(entry.undone_at && "text-muted-foreground line-through")}>
-                      {entry.performed_by && (
-                        <span className="font-medium">{entry.performed_by}: </span>
+                    <span className="flex min-w-0 items-center gap-3">
+                      {undoable(entry) ? (
+                        <Checkbox
+                          aria-label={`Select "${entry.summary}" for batch undo`}
+                          checked={selectedIds.has(entry.id)}
+                          onCheckedChange={() => toggleSelected(entry.id)}
+                          disabled={bulkUndoing || undoingId === entry.id}
+                        />
+                      ) : (
+                        <span className="size-4 shrink-0" />
                       )}
-                      {entry.summary}
+                      <span className={cn(entry.undone_at && "text-muted-foreground line-through")}>
+                        {entry.performed_by && (
+                          <span className="font-medium">{entry.performed_by}: </span>
+                        )}
+                        {entry.summary}
+                      </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-3">
                       {entry.undone_at ? (
@@ -189,7 +273,7 @@ export default function LogsPage() {
                             variant="outline"
                             size="sm"
                             className="h-6 px-2 text-xs"
-                            disabled={undoingId === entry.id}
+                            disabled={undoingId === entry.id || bulkUndoing}
                             onClick={() => undo(entry)}
                           >
                             {undoingId === entry.id ? "Undoing..." : "Undo"}
