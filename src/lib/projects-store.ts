@@ -14,6 +14,10 @@ export type Project = {
   id: string;
   name: string;
   created_at: string;
+  // Set explicitly on every updateProject call — not DB-trigger-managed,
+  // same convention as the app's other *_at columns (e.g.
+  // project_lab_notes_blocks.updated_at).
+  updated_at: string;
   description: string | null;
   start_date: string | null;
   focal_group: string | null;
@@ -134,7 +138,7 @@ export async function updateProject(
   input: UpdateProjectInput,
   actingUserId: string
 ): Promise<Project> {
-  const patch: Record<string, unknown> = {};
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (input.name !== undefined) {
     patch.name = input.name.trim();
     await assertUniqueNameForUser(actingUserId, patch.name as string, id);

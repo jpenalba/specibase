@@ -191,6 +191,9 @@ create table if not exists projects (
   -- is enforced app-side instead, scoped to what the creator can see.
   name text not null,
   created_at timestamptz not null default now(),
+  -- Set explicitly on every edit by updateProject — see
+  -- 0049_projects_updated_at.sql.
+  updated_at timestamptz not null default now(),
 
   description text,
   start_date date,
