@@ -154,7 +154,19 @@ export function normalizeFieldsForStorage(fields: RawRow): RawRow {
   const normalized: RawRow = { ...fields };
   for (const field of OPTIONAL_FIELDS) {
     const raw = normalized[field.key];
-    if (!raw) continue;
+    if (!raw) {
+      // Deleted outright rather than left as "" — insertSample/
+      // insertCollectionSample spread this object straight into the
+      // insert payload, and an empty string is valid for a text column
+      // but not a typed one like collection_date (Postgres rejects it:
+      // "invalid input syntax for type date"), which previously surfaced
+      // as a row silently stuck in staging with no visible reason.
+      // updateSample already treats a blank field as null for the same
+      // reason; this keeps a fresh insert consistent with that instead
+      // of storing "" where an edit of the same field would store null.
+      delete normalized[field.key];
+      continue;
+    }
     if (field.type === "date") {
       const iso = parseDDMMYYYY(raw);
       if (iso) normalized[field.key] = iso;

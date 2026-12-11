@@ -117,13 +117,25 @@ export function AddSamplesPanel({
       setDbIdentifiers((prev) => [...prev, ...insertedIds] as string[]);
 
       let text = `Uploaded ${insertedIds.size} sample(s).`;
+      // Named by Sample ID and with the actual reason — `row` is this
+      // row's index into the exact array just POSTed above, which is
+      // `staged` in this same order, so a row stuck in staging (e.g. a
+      // real validation or database error, not just a duplicate ID) is
+      // now something the user can actually act on instead of a bare
+      // count with no explanation.
       if (data.skipped?.length > 0) {
-        text += ` ${data.skipped.length} row(s) were skipped — they're still staged below.`;
+        const details = (data.skipped as { row: number; errors: string[] }[])
+          .map(({ row, errors }) => {
+            const sampleId = staged[row]?.row.primary_identifier?.trim();
+            return `${sampleId ? `Sample ID "${sampleId}"` : `Row ${row + 1}`}: ${errors.join("; ")}`;
+          })
+          .join(" ");
+        text += ` ${data.skipped.length} row(s) were skipped — they're still staged below. ${details}`;
       }
       if (data.errors?.length > 0) {
         text += ` ${data.errors.join(" ")}`;
       }
-      setMessage({ tone: data.errors?.length > 0 ? "error" : "success", text });
+      setMessage({ tone: data.errors?.length > 0 || data.skipped?.length > 0 ? "error" : "success", text });
       if (inserted.length > 0) onUploaded?.(inserted);
     } catch {
       setMessage({ tone: "error", text: "Upload failed — check your connection and try again." });
