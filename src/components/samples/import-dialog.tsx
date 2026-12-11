@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Papa from "papaparse";
-import { RawRow, validateRow } from "@/lib/validation";
+import { RawRow, validateRow, normalizeHeaderKey } from "@/lib/validation";
 import { DATE_FORMAT_HELP } from "@/lib/dates";
 import { ALL_FIELDS } from "@/lib/fields";
 import { SampleCustomColumn, customColumnKey } from "@/lib/sample-custom-columns-store";
@@ -38,7 +38,29 @@ type PreviewRow = {
   duplicateId?: string;
 };
 
-const KNOWN_KEYS = new Set(ALL_FIELDS.map((f) => f.key));
+// Keyed by normalized form (see normalizeHeaderKey) rather than the exact
+// key, so a CSV header can differ in case or use spaces instead of
+// underscores and still be recognized as that predefined field.
+const FIELD_KEY_BY_NORMALIZED_HEADER = new Map(
+  ALL_FIELDS.map((f) => [normalizeHeaderKey(f.key), f.key])
+);
+
+// Renames every header in `row` that matches a predefined field (by its
+// normalized form) to that field's exact key — e.g. a hand-edited
+// "Collection Date" or "collection date" column both become
+// "collection_date" — so validateRow and everything downstream can keep
+// reading fields by their exact key regardless of how the header was
+// cased or spaced in the file. A header that doesn't match anything is
+// left exactly as it was, for remapUnmatchedHeaders (custom columns,
+// matched by label) to handle below.
+function canonicalizeRowHeaders(row: RawRow): RawRow {
+  const next: RawRow = {};
+  for (const [header, value] of Object.entries(row)) {
+    const fieldKey = FIELD_KEY_BY_NORMALIZED_HEADER.get(normalizeHeaderKey(header));
+    next[fieldKey ?? header] = value;
+  }
+  return next;
+}
 
 // Papa.parse(file, ...) hands the File straight to FileReader, which
 // defaults to decoding it as UTF-8 — fine for a file that actually is
@@ -136,7 +158,8 @@ export function ImportDialog<Column extends MinimalCustomColumn = SampleCustomCo
         skipEmptyLines: true,
         complete: (results) => {
           const seen = new Set(takenIdentifiers);
-          const rows: PreviewRow[] = results.data.map((row) => {
+          const rows: PreviewRow[] = results.data.map((rawRow) => {
+            const row = canonicalizeRowHeaders(rawRow);
             const { errors, duplicateId } = validateRow(row, seen);
             const id = row.primary_identifier?.trim();
             if (id && errors.length === 0) seen.add(id);
@@ -145,7 +168,9 @@ export function ImportDialog<Column extends MinimalCustomColumn = SampleCustomCo
           setPreview(rows);
           const headers = results.meta.fields ?? [];
           setUnmatchedHeaders(
-            onCustomColumnAdded ? headers.filter((h) => h && !KNOWN_KEYS.has(h)) : []
+            onCustomColumnAdded
+              ? headers.filter((h) => h && !FIELD_KEY_BY_NORMALIZED_HEADER.has(normalizeHeaderKey(h)))
+              : []
           );
         },
       });

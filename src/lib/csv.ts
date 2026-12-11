@@ -2,15 +2,27 @@ import { FieldDef } from "./fields";
 import { formatDateDisplay } from "./date-format";
 import { EntryStatus, STATUS_LABELS } from "./lab-workflow-status";
 import { SampleRecord } from "./samples-store";
+import { customColumnIdFromKey } from "./sample-custom-columns-store";
 
 function csvEscape(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
+// A predefined field's stable snake_case key — matching exactly what
+// Download template produces (see buildTemplateHeaders) so a file
+// exported here reimports cleanly with no header mismatch. A custom
+// column has no such key, just an internal "custom:<uuid>" one, so it
+// exports its own label instead — the same text import-dialog.tsx
+// matches an unrecognized header against to reuse the existing column
+// rather than creating a duplicate.
+function csvHeaderFor(column: FieldDef): string {
+  return customColumnIdFromKey(column.key) !== null ? column.label : column.key;
+}
+
 // `columns` is caller-supplied rather than hardcoded to ALL_FIELDS so the
 // export can mirror whatever's currently ticked visible in the table.
 export function samplesToCsv(samples: SampleRecord[], columns: FieldDef[]): string {
-  const header = columns.map((c) => csvEscape(c.label)).join(",");
+  const header = columns.map((c) => csvEscape(csvHeaderFor(c))).join(",");
   const rows = samples.map((sample) =>
     columns
       .map((col) => {

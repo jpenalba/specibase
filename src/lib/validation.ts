@@ -28,6 +28,15 @@ export function isMissingDataValue(value: string | undefined): boolean {
   return MISSING_DATA_TOKENS.has(value.trim().toLowerCase());
 }
 
+// A CSV header's comparison key — case-insensitive, and treating a run of
+// spaces and/or underscores as interchangeable — so "primary_identifier",
+// "Primary Identifier", and "PRIMARY_IDENTIFIER" all match the same
+// predefined field, rather than only the exact snake_case key Download
+// template/Export CSV produce.
+export function normalizeHeaderKey(header: string): string {
+  return header.trim().toLowerCase().replace(/[\s_]+/g, "_");
+}
+
 // Keeps Sample IDs safe to use as-is in filenames, URLs, and CSV exports —
 // no spaces or punctuation that would need escaping anywhere downstream.
 const SAMPLE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
