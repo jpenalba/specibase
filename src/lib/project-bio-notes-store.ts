@@ -64,6 +64,15 @@ export async function updateBioNotesBlock(
   return data as BioNotesBlock;
 }
 
+// A hard delete, same as deleteBioNoteImage below — there's no undo/trash
+// for a notebook entry, unlike a sample. Positions of the remaining
+// blocks are left as they are (listBioNotesBlocks just orders by position
+// ascending, so a gap left behind doesn't matter).
+export async function deleteBioNotesBlock(id: string): Promise<void> {
+  const { error } = await getSupabase().from(TABLE).delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
 // Applies a full new ordering in one call, same as reorderSteps — the
 // notebook's up/down controls always submit the complete ordering.
 export async function reorderBioNotesBlocks(

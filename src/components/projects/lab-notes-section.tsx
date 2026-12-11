@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { LabNotesBlock } from "@/lib/project-lab-notes-store";
@@ -23,6 +23,7 @@ function BlockCard({
   isLast,
   onMove,
   onSaved,
+  onDelete,
 }: {
   block: LabNotesBlock;
   projectId: string;
@@ -30,6 +31,7 @@ function BlockCard({
   isLast: boolean;
   onMove: (direction: -1 | 1) => void;
   onSaved: (block: LabNotesBlock) => void;
+  onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [titleDraft, setTitleDraft] = useState(block.title);
@@ -129,6 +131,14 @@ function BlockCard({
           <Button variant="outline" size="sm" onClick={startEditing}>
             Edit
           </Button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Delete "${block.title}"`}
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 className="size-4" />
+          </button>
         </div>
       </div>
       <div className="prose prose-sm dark:prose-invert max-w-none">
@@ -251,6 +261,20 @@ export function LabNotesSection({ projectId }: { projectId: string }) {
     setBlocks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
   }
 
+  async function handleDelete(block: LabNotesBlock) {
+    if (!window.confirm(`Delete "${block.title}"? This can't be undone.`)) return;
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/lab-notes-blocks/${block.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error();
+      setBlocks((prev) => prev.filter((b) => b.id !== block.id));
+    } catch {
+      setError("Couldn't delete the block — try again.");
+    }
+  }
+
   // Optimistic reorder, same "update locally, PATCH in the background"
   // approach used elsewhere (e.g. the Simple grid) — the swap is instant,
   // and a failed save just leaves next load() to correct it rather than
@@ -370,6 +394,7 @@ export function LabNotesSection({ projectId }: { projectId: string }) {
           isLast={index === blocks.length - 1}
           onMove={(direction) => handleMove(index, direction)}
           onSaved={replaceBlock}
+          onDelete={() => handleDelete(block)}
         />
       ))}
 
