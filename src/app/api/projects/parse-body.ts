@@ -24,6 +24,7 @@ export type ParsedProjectFields = {
   focal_group?: string;
   focal_region?: string;
   logo?: FocalGroupCategory | null;
+  logo_image_url?: string | null;
   status?: ProjectStatus;
   background?: string;
   notes?: string;
@@ -48,6 +49,15 @@ export function parseProjectFields(
     } else {
       return { error: `Unknown logo "${body.logo}"` };
     }
+  }
+
+  // Cleared by picking "Auto" or a category icon in the dialog (see
+  // project-dialog.tsx) — set only by the dedicated upload route
+  // (POST /api/projects/[id]/logo), never typed in directly.
+  let logoImageUrl: string | null | undefined;
+  if ("logo_image_url" in body) {
+    logoImageUrl =
+      typeof body.logo_image_url === "string" && body.logo_image_url !== "" ? body.logo_image_url : null;
   }
 
   let status: ProjectStatus | undefined;
@@ -99,6 +109,7 @@ export function parseProjectFields(
     focal_group: stringField(body, "focal_group"),
     focal_region: stringField(body, "focal_region"),
     logo,
+    logo_image_url: logoImageUrl,
     status,
     background: stringField(body, "background"),
     notes: stringField(body, "notes"),

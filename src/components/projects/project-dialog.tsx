@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Project, ProjectStatus } from "@/lib/projects-store";
 import { formatDisplayName } from "@/lib/profile-store";
 import { parseDDMMYYYY, DATE_FORMAT_LABEL, DATE_FORMAT_HELP, formatToDDMMYYYY } from "@/lib/dates";
 import { categorizeFocalGroup, FocalGroupCategory } from "@/lib/focal-group";
+import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/lib/image-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +30,10 @@ type FormState = {
   focalRegion: string;
   // null means "auto-match from focal species/group" — see FocalGroupIcon.
   logo: FocalGroupCategory | null;
+  // An uploaded photo — takes precedence over `logo` when set. Cleared by
+  // picking "Auto" or a category below; set only by uploading a new photo
+  // (there's no "pick" interaction for it, unlike the category buttons).
+  logoImageUrl: string | null;
   status: ProjectStatus;
 };
 
@@ -49,6 +54,7 @@ function emptyForm(): FormState {
     focalGroup: "",
     focalRegion: "",
     logo: null,
+    logoImageUrl: null,
     status: "in_progress",
   };
 }
@@ -61,6 +67,7 @@ function formFromProject(project: Project): FormState {
     focalGroup: project.focal_group ?? "",
     focalRegion: project.focal_region ?? "",
     logo: project.logo,
+    logoImageUrl: project.logo_image_url,
     status: project.status,
   };
 }
@@ -106,6 +113,11 @@ export function ProjectDialog({
   // dialog (the Projects page, the sample upload page's project picker)
   // don't otherwise need to know who's signed in.
   const [ownerName, setOwnerName] = useState("");
+  // Only usable on edit (see the logo picker below) — uploading needs a
+  // real project id to scope the storage path to, and a brand-new project
+  // doesn't have one yet.
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open || isEdit) return;
@@ -122,6 +134,13 @@ export function ProjectDialog({
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
+  // Picking "Auto" or a category clears any uploaded photo, since the two
+  // are mutually exclusive (see FocalGroupIcon, which shows the photo over
+  // either when both happen to be set).
+  function selectLogo(category: FocalGroupCategory | null) {
+    setValues((prev) => ({ ...prev, logo: category, logoImageUrl: null }));
+  }
+
   function setOpen(next: boolean) {
     if (onOpenChangeProp) onOpenChangeProp(next);
     else setInternalOpen(next);
@@ -134,6 +153,44 @@ export function ProjectDialog({
       // linger into the next time this dialog is opened.
       setValues(project ? formFromProject(project) : emptyForm());
       setErrors([]);
+    }
+  }
+
+  // Uploaded immediately on selection, same reasoning as the profile
+  // photo (profile-dialog.tsx) — there's nothing to stage, the file
+  // itself is the whole submission. Only reachable in edit mode (see
+  // uploadingPhoto above), so `project` is always defined here.
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !project) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setErrors([`Unsupported image type "${file.type || "unknown"}"`]);
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setErrors([`Image is too large — max ${Math.floor(MAX_IMAGE_BYTES / (1024 * 1024))}MB`]);
+      return;
+    }
+
+    setUploadingPhoto(true);
+    setErrors([]);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`/api/projects/${project.id}/logo`, { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrors(data.errors ?? ["Couldn't upload that photo."]);
+        return;
+      }
+      update("logoImageUrl", data.project.logo_image_url);
+      onSaved();
+    } catch {
+      setErrors(["Couldn't reach the server."]);
+    } finally {
+      setUploadingPhoto(false);
     }
   }
 
@@ -168,6 +225,7 @@ export function ProjectDialog({
           focal_group: values.focalGroup,
           focal_region: values.focalRegion,
           logo: values.logo ?? "",
+          logo_image_url: values.logoImageUrl ?? "",
           status: values.status,
         }),
       });
@@ -272,10 +330,12 @@ export function ProjectDialog({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => update("logo", null)}
+                onClick={() => selectLogo(null)}
                 className={cn(
                   "flex size-9 items-center justify-center rounded-full border-2",
-                  values.logo === null ? "border-foreground" : "border-transparent hover:border-border"
+                  values.logoImageUrl === null && values.logo === null
+                    ? "border-foreground"
+                    : "border-transparent hover:border-border"
                 )}
                 title={`Auto (currently: ${autoCategory})`}
               >
@@ -285,21 +345,57 @@ export function ProjectDialog({
                 <button
                   key={category}
                   type="button"
-                  onClick={() => update("logo", category)}
+                  onClick={() => selectLogo(category)}
                   className={cn(
                     "flex size-9 items-center justify-center rounded-full border-2",
-                    values.logo === category ? "border-foreground" : "border-transparent hover:border-border"
+                    values.logoImageUrl === null && values.logo === category
+                      ? "border-foreground"
+                      : "border-transparent hover:border-border"
                   )}
                   title={category}
                 >
                   <FocalGroupIcon logo={category} focalGroup={null} size={32} />
                 </button>
               ))}
+              {isEdit && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={ALLOWED_IMAGE_TYPES.join(",")}
+                    className="hidden"
+                    onChange={handlePhotoChange}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={cn(
+                      "flex size-9 items-center justify-center rounded-full border-2 text-xs text-muted-foreground",
+                      values.logoImageUrl
+                        ? "border-foreground"
+                        : "border-dashed border-border hover:border-foreground"
+                    )}
+                    title={values.logoImageUrl ? "Change uploaded photo" : "Upload your own photo"}
+                  >
+                    {values.logoImageUrl ? (
+                      <FocalGroupIcon focalGroup={null} imageUrl={values.logoImageUrl} size={32} />
+                    ) : (
+                      "+"
+                    )}
+                  </button>
+                </>
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
-              {values.logo === null
-                ? `Auto-matched from focal species/group (currently: ${autoCategory}).`
-                : "Manually chosen — clears if you pick \"Auto\" above."}
+              {uploadingPhoto
+                ? "Uploading..."
+                : values.logoImageUrl
+                  ? "Your own uploaded photo — pick \"Auto\" or a category above to go back to one of those."
+                  : values.logo === null
+                    ? `Auto-matched from focal species/group (currently: ${autoCategory}).`
+                    : "Manually chosen — clears if you pick \"Auto\" above."}
+              {isEdit && !values.logoImageUrl && " You can also upload your own photo."}
             </p>
           </div>
 

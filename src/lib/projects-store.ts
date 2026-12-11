@@ -24,6 +24,10 @@ export type Project = {
   // An explicit icon choice — overrides auto-matching focal_group's text
   // (see @/lib/focal-group) when set. Null means keep auto-matching.
   logo: FocalGroupCategory | null;
+  // An uploaded photo, taking precedence over logo/focal_group above when
+  // set — see @/components/projects/focal-group-icon. Null means no
+  // custom photo has been uploaded.
+  logo_image_url: string | null;
   focal_region: string | null;
   status: ProjectStatus;
   // Free-form markdown shown in the Info tab — null means nothing's been
@@ -55,6 +59,7 @@ export type NewProjectInput = {
   focal_group?: string;
   focal_region?: string;
   logo?: FocalGroupCategory | null;
+  logo_image_url?: string | null;
   status?: ProjectStatus;
   background?: string;
   notes?: string;
@@ -113,6 +118,7 @@ export async function createProject(input: NewProjectInput, creatorId: string): 
       focal_group: input.focal_group?.trim() || null,
       focal_region: input.focal_region?.trim() || null,
       logo: input.logo || null,
+      logo_image_url: input.logo_image_url || null,
       status: input.status ?? "in_progress",
       background: input.background?.trim() || null,
       notes: input.notes?.trim() || null,
@@ -148,6 +154,7 @@ export async function updateProject(
   if (input.focal_group !== undefined) patch.focal_group = input.focal_group.trim() || null;
   if (input.focal_region !== undefined) patch.focal_region = input.focal_region.trim() || null;
   if (input.logo !== undefined) patch.logo = input.logo || null;
+  if (input.logo_image_url !== undefined) patch.logo_image_url = input.logo_image_url || null;
   if (input.status !== undefined) patch.status = input.status;
   if (input.background !== undefined) patch.background = input.background.trim() || null;
   if (input.notes !== undefined) patch.notes = input.notes.trim() || null;

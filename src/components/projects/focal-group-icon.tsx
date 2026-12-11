@@ -39,14 +39,33 @@ export const PICKABLE_LOGO_CATEGORIES: FocalGroupCategory[] = FOCAL_GROUP_CATEGO
 export function FocalGroupIcon({
   focalGroup,
   logo,
+  imageUrl,
   size = 40,
 }: {
   focalGroup: string | null | undefined;
   // An explicit category choice — wins over auto-matching focalGroup's
   // text when set. Pass undefined/null to always auto-match.
   logo?: FocalGroupCategory | null;
+  // An uploaded photo (see project-dialog.tsx) — wins over both `logo` and
+  // the focal-group auto-match when set. Cropped to a circle the same way
+  // src/components/account/avatar.tsx shows a profile photo: plain CSS
+  // object-cover, no interactive crop step.
+  imageUrl?: string | null;
   size?: number;
 }) {
+  if (imageUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={imageUrl}
+        alt="Project logo"
+        width={size}
+        height={size}
+        className="shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   const category = logo ?? categorizeFocalGroup(focalGroup);
   const src = CATEGORY_IMAGE[category] ?? DEFAULT_IMAGE;
   return (

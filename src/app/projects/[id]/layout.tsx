@@ -118,7 +118,12 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
 
         {project && (
           <div className="flex items-start gap-3">
-            <FocalGroupIcon focalGroup={project.focal_group} logo={project.logo} size={48} />
+            <FocalGroupIcon
+              focalGroup={project.focal_group}
+              logo={project.logo}
+              imageUrl={project.logo_image_url}
+              size={48}
+            />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-semibold">{project.name}</h1>

@@ -50,7 +50,12 @@ export function ProjectCard({
           {/* 1.4x the component's own default (40px) — smaller than the
               old grid card's icon since a wide row has less height to
               spare than a tall one did. */}
-          <FocalGroupIcon focalGroup={project.focal_group} logo={project.logo} size={56} />
+          <FocalGroupIcon
+            focalGroup={project.focal_group}
+            logo={project.logo}
+            imageUrl={project.logo_image_url}
+            size={56}
+          />
           <div className="min-w-0 flex-1">
             <h3 className="flex items-center gap-1 font-semibold">
               <Link href={`/projects/${project.id}`} className="hover:underline">

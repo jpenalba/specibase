@@ -202,6 +202,9 @@ create table if not exists projects (
   -- An explicit icon choice (one of the categories in
   -- src/lib/focal-group.ts); null means auto-match against focal_group.
   logo text,
+  -- An uploaded photo, used in place of either logo above when set — see
+  -- 0050_projects_logo_image_url.sql.
+  logo_image_url text,
   status text not null default 'in_progress' check (status in ('in_progress', 'completed')),
   -- Free-form markdown shown in the project's Info tab; null means
   -- nothing's been written yet for that section.
