@@ -41,6 +41,65 @@ export function parseDDMMYYYY(value: string): string | null {
   return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
 }
 
+export type DatePrecision = "day" | "month" | "year";
+
+// A trailing two-part MM-YYYY, and a bare four-digit YYYY — same flexible
+// separator as the full date above. Never ambiguous with it: a full date
+// always has three parts, so a two- or one-part value can only be parsed
+// as one of these.
+const MONTH_YEAR_PATTERN = new RegExp(`^(\\d{1,2})${SEPARATOR}(\\d{4})$`);
+const YEAR_PATTERN = /^(\d{4})$/;
+
+export type ParsedPartialDate = { iso: string; precision: DatePrecision };
+
+// A longer hint for instructional copy, for fields (like a sample's
+// collection date) where the exact day — or even month — isn't always
+// known.
+export const PARTIAL_DATE_FORMAT_HELP =
+  "DD-MM-YYYY, MM-YYYY, or just YYYY (separators -, /, \\, comma, or period are all fine)";
+export const PARTIAL_DATE_FORMAT_LABEL = "DD-MM-YYYY, MM-YYYY, or YYYY";
+
+// Like parseDDMMYYYY, but also accepts a month-year ("09-2026") or a bare
+// year ("2026") for a date that isn't fully known. The missing day/month
+// is filled with "01" so the database's `date` column always holds a
+// complete date — how much of it is real is tracked alongside in a
+// *_precision column (see formatPartialDateForEditing and
+// formatDateDisplay's precision argument, which read it back), so display
+// never implies a day or month that wasn't actually given.
+export function parsePartialDate(value: string): ParsedPartialDate | null {
+  const trimmed = value.trim();
+
+  const full = parseDDMMYYYY(trimmed);
+  if (full) return { iso: full, precision: "day" };
+
+  const monthYear = MONTH_YEAR_PATTERN.exec(trimmed);
+  if (monthYear) {
+    const [, mm, yyyy] = monthYear;
+    const month = Number(mm);
+    if (month < 1 || month > 12) return null;
+    return { iso: `${yyyy}-${mm.padStart(2, "0")}-01`, precision: "month" };
+  }
+
+  const year = YEAR_PATTERN.exec(trimmed);
+  if (year) return { iso: `${year[1]}-01-01`, precision: "year" };
+
+  return null;
+}
+
+// The inverse of parsePartialDate, for seeding an editable date Input's
+// value with however precise the stored value actually is: "2026",
+// "09-2026", or (the usual case, and the default when `precision` is
+// omitted — every date column predating collection_date_precision is a
+// real full date) "05-09-2026".
+export function formatPartialDateForEditing(isoDate: string, precision: DatePrecision = "day"): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+  if (!match) return isoDate;
+  const [, yyyy, mm, dd] = match;
+  if (precision === "year") return yyyy;
+  if (precision === "month") return `${mm}-${yyyy}`;
+  return `${dd}-${mm}-${yyyy}`;
+}
+
 // Converts an ISO date (as read back from Postgres) to DD-MM-YYYY — the
 // canonical, parseable shape parseDDMMYYYY above always accepts — for
 // seeding an editable date Input's value (an edit dialog, or a table's

@@ -10,6 +10,7 @@ import { LayerShape, shapePolygonPoints } from "@/lib/layer-shapes";
 import { hexToRgb, strokeColorFor } from "@/lib/layer-colors";
 import { FieldDef } from "@/lib/fields";
 import { formatDateDisplay } from "@/lib/date-format";
+import { DatePrecision } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -197,7 +198,7 @@ function buildPopupHtml(sample: SampleRecord, columns: FieldDef[]): string {
         raw === undefined || raw === null || raw === ""
           ? "—"
           : col.type === "date"
-            ? formatDateDisplay(String(raw))
+            ? formatDateDisplay(String(raw), sample[`${col.key}_precision`] as DatePrecision | undefined)
             : String(raw);
       return `<div style="display:flex;justify-content:space-between;gap:16px;padding:2px 0;">
         <span style="color:#52514e;">${escapeHtml(col.label)}</span>

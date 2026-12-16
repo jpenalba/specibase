@@ -115,6 +115,10 @@ create table if not exists samples (
   taxon_order text,
   taxon_class text,
   collection_date date,
+  -- Null means collection_date (if set at all) is a real, fully-known
+  -- date — see 0051_collection_date_precision.sql.
+  collection_date_precision text
+    check (collection_date_precision is null or collection_date_precision in ('day', 'month', 'year')),
   country text,
   specimen_age text check (specimen_age is null or specimen_age in ('Modern', 'Historical')),
   sex text check (sex is null or sex in ('Male', 'Female', 'Unknown')),
@@ -308,6 +312,10 @@ create table if not exists collection_samples (
   taxon_order text,
   taxon_class text,
   collection_date date,
+  -- Null means collection_date (if set at all) is a real, fully-known
+  -- date — see 0051_collection_date_precision.sql.
+  collection_date_precision text
+    check (collection_date_precision is null or collection_date_precision in ('day', 'month', 'year')),
   country text,
   specimen_age text check (specimen_age is null or specimen_age in ('Modern', 'Historical')),
   sex text check (sex is null or sex in ('Male', 'Female', 'Unknown')),

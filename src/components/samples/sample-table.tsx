@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, Search, Trash2, X } from "lucide-react";
 import { getVisibleColumns, FieldDef } from "@/lib/fields";
-import { DATE_FORMAT_LABEL } from "@/lib/dates";
+import { PARTIAL_DATE_FORMAT_LABEL, DatePrecision } from "@/lib/dates";
 import { formatDateDisplay } from "@/lib/date-format";
 import { RawRow } from "@/lib/validation";
 import { SampleRecord, sampleToRawRow } from "@/lib/samples-store";
@@ -585,7 +585,7 @@ export function SampleTable({
                               ) : (
                                 <Input
                                   className="h-8 min-w-28"
-                                  placeholder={col.type === "date" ? DATE_FORMAT_LABEL : undefined}
+                                  placeholder={col.type === "date" ? PARTIAL_DATE_FORMAT_LABEL : undefined}
                                   value={value}
                                   onChange={(e) => updateDraftField(sample, col.key, e.target.value)}
                                 />
@@ -627,7 +627,9 @@ export function SampleTable({
                       }
                       return (
                         <TableCell key={col.key} className={cn("py-1", isHidden && "opacity-50")}>
-                          {col.type === "date" ? formatDateDisplay(String(value)) : String(value)}
+                          {col.type === "date"
+                            ? formatDateDisplay(String(value), sample[`${col.key}_precision`] as DatePrecision | undefined)
+                            : String(value)}
                         </TableCell>
                       );
                     })}

@@ -1,5 +1,6 @@
 import { FieldDef } from "./fields";
 import { formatDateDisplay } from "./date-format";
+import { DatePrecision } from "./dates";
 import { EntryStatus, STATUS_LABELS } from "./lab-workflow-status";
 import { SampleRecord } from "./samples-store";
 import { customColumnIdFromKey } from "./sample-custom-columns-store";
@@ -28,7 +29,10 @@ export function samplesToCsv(samples: SampleRecord[], columns: FieldDef[]): stri
       .map((col) => {
         const raw = sample[col.key];
         if (raw === undefined || raw === null || raw === "") return "";
-        const display = col.type === "date" ? formatDateDisplay(String(raw)) : String(raw);
+        const display =
+          col.type === "date"
+            ? formatDateDisplay(String(raw), sample[`${col.key}_precision`] as DatePrecision | undefined)
+            : String(raw);
         return csvEscape(display);
       })
       .join(",")
@@ -47,7 +51,9 @@ export function samplesToAutoTableRows(
     columns.map((col) => {
       const raw = sample[col.key];
       if (raw === undefined || raw === null || raw === "") return "";
-      return col.type === "date" ? formatDateDisplay(String(raw)) : String(raw);
+      return col.type === "date"
+        ? formatDateDisplay(String(raw), sample[`${col.key}_precision`] as DatePrecision | undefined)
+        : String(raw);
     })
   );
   return { head, body };

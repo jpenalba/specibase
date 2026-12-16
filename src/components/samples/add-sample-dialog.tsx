@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { REQUIRED_FIELDS, optionalFieldByKey } from "@/lib/fields";
-import { DATE_FORMAT_LABEL } from "@/lib/dates";
+import { PARTIAL_DATE_FORMAT_LABEL } from "@/lib/dates";
 import { RawRow, validateRow } from "@/lib/validation";
 import { GbifClassification } from "@/lib/gbif";
 import { customColumnToFieldDef } from "@/lib/sample-custom-columns-store";
@@ -140,7 +140,7 @@ export function AddSampleDialog({
                   ) : (
                     <Input
                       id={field.key}
-                      placeholder={field.type === "date" ? DATE_FORMAT_LABEL : undefined}
+                      placeholder={field.type === "date" ? PARTIAL_DATE_FORMAT_LABEL : undefined}
                       value={values[field.key] ?? ""}
                       onChange={(e) => update(field.key, e.target.value)}
                     />

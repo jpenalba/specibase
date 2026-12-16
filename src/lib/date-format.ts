@@ -1,3 +1,5 @@
+import { DatePrecision } from "./dates";
+
 // Hyphen, slash, backslash, comma, or period — same flexible separator
 // set dates.ts's parseDDMMYYYY accepts for the app's real `date` columns,
 // so a free-typed "Date" column here (a plain text field, not a real
@@ -18,7 +20,22 @@ const MONTH_ABBREVIATIONS = [
 // yyyy-mm-dd shape a "Date" column stored before it was a plain text
 // field, so anything entered that way still reads correctly. Anything
 // else (free-typed text, empty, a value still mid-edit) is left as-is.
-export function formatDateDisplay(value: string): string {
+//
+// `precision` (default "day", same as every date column predating
+// collection_date_precision) renders a sample's collection date no more
+// precisely than it's actually known — "2026" or "Sep 2026" rather than a
+// specific day that was never given. Irrelevant to any other date field
+// in the app, which are always full dates.
+export function formatDateDisplay(value: string, precision: DatePrecision = "day"): string {
+  if (precision !== "day") {
+    const iso = value.match(ISO_DATE);
+    if (iso) {
+      const [, year, month] = iso;
+      if (precision === "year") return year;
+      const monthName = MONTH_ABBREVIATIONS[Number(month) - 1];
+      return monthName ? `${monthName} ${year}` : `${month}/${year}`;
+    }
+  }
   const dmy = value.match(DMY_DATE);
   if (dmy) {
     const [, day, month, year] = dmy;

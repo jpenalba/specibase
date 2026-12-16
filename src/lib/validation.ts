@@ -1,5 +1,5 @@
 import { OPTIONAL_FIELDS } from "./fields";
-import { parseDDMMYYYY, DATE_FORMAT_HELP } from "./dates";
+import { parsePartialDate, PARTIAL_DATE_FORMAT_HELP } from "./dates";
 
 export type RawRow = Record<string, string>;
 
@@ -121,8 +121,8 @@ export function validateRow(
     const raw = row[field.key];
     if (isBlank(raw)) continue;
     if (field.type === "date") {
-      if (parseDDMMYYYY(raw) === null) {
-        errors.push(`${field.label} must be a valid date in ${DATE_FORMAT_HELP} format`);
+      if (parsePartialDate(raw) === null) {
+        errors.push(`${field.label} must be a valid date in ${PARTIAL_DATE_FORMAT_HELP} format`);
       }
     } else if (field.type === "select" && field.options) {
       const matches = field.caseInsensitive

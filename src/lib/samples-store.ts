@@ -1,7 +1,7 @@
 import { getSupabase } from "./supabase";
-import { OPTIONAL_FIELDS, FieldDef } from "./fields";
+import { OPTIONAL_FIELDS, FieldDef, optionalFieldByKey } from "./fields";
 import { RawRow, validateRow, isMissingDataValue } from "./validation";
-import { parseDDMMYYYY, formatToDDMMYYYY } from "./dates";
+import { parsePartialDate, formatPartialDateForEditing, DatePrecision } from "./dates";
 import { matchGbifSpeciesBatch, applyGbifClassificationToRow } from "./gbif";
 import { customColumnIdFromKey, customColumnKey, listAllCustomValues, upsertCustomValues } from "./sample-custom-columns-store";
 
@@ -29,7 +29,10 @@ export function sampleToRawRow(sample: SampleRecord, columns: FieldDef[]): RawRo
       row[col.key] = "";
       continue;
     }
-    row[col.key] = col.type === "date" ? formatToDDMMYYYY(String(raw)) : String(raw);
+    row[col.key] =
+      col.type === "date"
+        ? formatPartialDateForEditing(String(raw), sample[`${col.key}_precision`] as DatePrecision | undefined)
+        : String(raw);
   }
   return row;
 }
@@ -168,8 +171,16 @@ export function normalizeFieldsForStorage(fields: RawRow): RawRow {
       continue;
     }
     if (field.type === "date") {
-      const iso = parseDDMMYYYY(raw);
-      if (iso) normalized[field.key] = iso;
+      // A field of type "date" always has a companion `<key>_precision`
+      // column (see 0051_collection_date_precision.sql) — set here so it
+      // rides along with every insert/update that touches the date
+      // itself, rather than being a separate thing callers have to
+      // remember to keep in sync.
+      const parsed = parsePartialDate(raw);
+      if (parsed) {
+        normalized[field.key] = parsed.iso;
+        normalized[`${field.key}_precision`] = parsed.precision;
+      }
     } else if (field.type === "select" && field.caseInsensitive && field.options) {
       const canonical = field.options.find((option) => option.toLowerCase() === raw.toLowerCase());
       if (canonical) normalized[field.key] = canonical;
@@ -300,6 +311,13 @@ export async function updateSample(
     } else {
       const value = normalized[key]?.trim();
       patch[key] = value ? value : null;
+      // The date field's own key is in rawRow (whatever was typed/blanked
+      // in the form), but its companion precision column only ever gets
+      // set by normalizeFieldsForStorage above — never read straight off
+      // rawRow — so it has to be patched here explicitly alongside it.
+      if (optionalFieldByKey(key)?.type === "date") {
+        patch[`${key}_precision`] = value ? (normalized[`${key}_precision`] ?? "day") : null;
+      }
     }
   }
 
