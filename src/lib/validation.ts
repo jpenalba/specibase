@@ -1,4 +1,4 @@
-import { OPTIONAL_FIELDS } from "./fields";
+import { OPTIONAL_FIELDS, resolveSelectOption } from "./fields";
 import { parsePartialDate, PARTIAL_DATE_FORMAT_HELP } from "./dates";
 
 export type RawRow = Record<string, string>;
@@ -125,10 +125,7 @@ export function validateRow(
         errors.push(`${field.label} must be a valid date in ${PARTIAL_DATE_FORMAT_HELP} format`);
       }
     } else if (field.type === "select" && field.options) {
-      const matches = field.caseInsensitive
-        ? field.options.some((option) => option.toLowerCase() === raw.toLowerCase())
-        : field.options.includes(raw);
-      if (!matches) {
+      if (resolveSelectOption(field, raw) === null) {
         errors.push(`${field.label} must be one of: ${field.options.join(", ")}`);
       }
     }

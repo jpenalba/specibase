@@ -1,5 +1,5 @@
 import { getSupabase } from "./supabase";
-import { OPTIONAL_FIELDS, FieldDef, optionalFieldByKey } from "./fields";
+import { OPTIONAL_FIELDS, FieldDef, optionalFieldByKey, resolveSelectOption } from "./fields";
 import { RawRow, validateRow, isMissingDataValue } from "./validation";
 import { parsePartialDate, formatPartialDateForEditing, DatePrecision } from "./dates";
 import { matchGbifSpeciesBatch, applyGbifClassificationToRow } from "./gbif";
@@ -181,8 +181,8 @@ export function normalizeFieldsForStorage(fields: RawRow): RawRow {
         normalized[field.key] = parsed.iso;
         normalized[`${field.key}_precision`] = parsed.precision;
       }
-    } else if (field.type === "select" && field.caseInsensitive && field.options) {
-      const canonical = field.options.find((option) => option.toLowerCase() === raw.toLowerCase());
+    } else if (field.type === "select" && field.options) {
+      const canonical = resolveSelectOption(field, raw);
       if (canonical) normalized[field.key] = canonical;
     }
   }

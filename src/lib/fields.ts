@@ -17,7 +17,34 @@ export type FieldDef = {
   // case-insensitive; the canonical option casing is still what's stored
   // (see normalizeFieldsForStorage in samples-store.ts).
   caseInsensitive?: boolean;
+  // Only meaningful when type is "select". Extra accepted spellings for a
+  // CSV import cell, keyed lowercase ("m") mapping to the canonical option
+  // ("Male") that gets stored — checked case-insensitively against
+  // whatever was actually typed (see resolveSelectOption), independently
+  // of `caseInsensitive` above (which only widens matching against the
+  // options themselves, not a shorthand for one of them).
+  aliases?: Record<string, string>;
 };
+
+// Resolves a free-typed cell value (CSV import, or a hand-typed value
+// before it's been normalized) to one of `field.options`'s canonical
+// values — via an exact match, one of field.aliases (e.g. "m" -> "Male"),
+// or a case-insensitive match against the options themselves (only if
+// field.caseInsensitive) — or null if it matches none of those. Shared by
+// validateRow (to accept/reject a row) and normalizeFieldsForStorage (to
+// canonicalize what's actually stored), so the two can never disagree
+// about what counts as a valid value.
+export function resolveSelectOption(field: FieldDef, raw: string): string | null {
+  if (!field.options) return null;
+  if (field.options.includes(raw)) return raw;
+  const lower = raw.toLowerCase();
+  if (field.aliases?.[lower]) return field.aliases[lower];
+  if (field.caseInsensitive) {
+    const match = field.options.find((option) => option.toLowerCase() === lower);
+    if (match) return match;
+  }
+  return null;
+}
 
 // Always required, always shown, never toggleable.
 export const REQUIRED_FIELDS: FieldDef[] = [
@@ -73,7 +100,14 @@ export const OPTIONAL_FIELDS: FieldDef[] = [
     caseInsensitive: true,
     description: "Whether this is a fresh field-collected specimen or a historical/museum one",
   },
-  { key: "sex", label: "Sex", type: "select", options: ["Male", "Female", "Unknown"] },
+  {
+    key: "sex",
+    label: "Sex",
+    type: "select",
+    options: ["Male", "Female", "Unknown"],
+    caseInsensitive: true,
+    aliases: { m: "Male", f: "Female", u: "Unknown" },
+  },
   { key: "museum_voucher", label: "Museum voucher", type: "text" },
   {
     key: "institution",
