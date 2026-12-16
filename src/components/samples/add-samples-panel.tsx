@@ -150,8 +150,10 @@ export function AddSamplesPanel({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Stage samples here, then upload the batch. {staged.length} sample
-          {staged.length === 1 ? "" : "s"} waiting.
+          {staged.length === 0
+            ? "Stage samples here, then upload the batch."
+            : `${staged.length} sample${staged.length === 1 ? "" : "s"} on the staging step. ` +
+              "Check the data below, then click the Upload button when everything is correct."}
         </p>
         <div className="flex flex-wrap gap-2">
           <FieldPickerButton selected={selected} onToggle={toggle} />

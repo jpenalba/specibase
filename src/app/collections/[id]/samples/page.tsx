@@ -443,8 +443,11 @@ export default function CollectionSamplesPage() {
             <div>
               <CardTitle>Add samples</CardTitle>
               <CardDescription>
-                Stage samples here, then upload — same as the main Add samples page, but into
-                this collection&apos;s own table instead of the main database.
+                {staged.length === 0
+                  ? "Stage samples here, then upload — same as the main Add samples page, but " +
+                    "into this collection's own table instead of the main database."
+                  : `${staged.length} sample${staged.length === 1 ? "" : "s"} on the staging step. ` +
+                    "Check the data below, then click the Upload button when everything is correct."}
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
