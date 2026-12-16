@@ -24,6 +24,13 @@ export type FieldDef = {
   // of `caseInsensitive` above (which only widens matching against the
   // options themselves, not a shorthand for one of them).
   aliases?: Record<string, string>;
+  // What an explicitly-blank value for this field normalizes to on
+  // insert/update, instead of just storing null the way a blank optional
+  // field otherwise does — for a field (like Sex) where "not given" and
+  // one of its own options really are the same thing. See
+  // normalizeFieldsForStorage in samples-store.ts, which is the only
+  // place this is read.
+  blankDefault?: string;
 };
 
 // Resolves a free-typed cell value (CSV import, or a hand-typed value
@@ -106,7 +113,8 @@ export const OPTIONAL_FIELDS: FieldDef[] = [
     type: "select",
     options: ["Male", "Female", "Unknown"],
     caseInsensitive: true,
-    aliases: { m: "Male", f: "Female", u: "Unknown" },
+    aliases: { m: "Male", f: "Female", u: "Unknown", unk: "Unknown" },
+    blankDefault: "Unknown",
   },
   { key: "museum_voucher", label: "Museum voucher", type: "text" },
   {
