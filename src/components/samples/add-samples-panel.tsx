@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 import { RawRow } from "@/lib/validation";
 import { SampleRecord } from "@/lib/samples-store";
 import { SampleCustomColumn } from "@/lib/sample-custom-columns-store";
@@ -149,7 +150,7 @@ export function AddSamplesPanel({
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
+        <p className={cn("text-sm", staged.length === 0 ? "text-muted-foreground" : "font-medium text-destructive")}>
           {staged.length === 0
             ? "Stage samples here, then upload the batch."
             : `${staged.length} sample${staged.length === 1 ? "" : "s"} on the staging step. ` +

@@ -442,7 +442,7 @@ export default function CollectionSamplesPage() {
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <div>
               <CardTitle>Add samples</CardTitle>
-              <CardDescription>
+              <CardDescription className={staged.length > 0 ? "font-medium text-destructive" : undefined}>
                 {staged.length === 0
                   ? "Stage samples here, then upload — same as the main Add samples page, but " +
                     "into this collection's own table instead of the main database."
